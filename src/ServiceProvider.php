@@ -8,18 +8,26 @@ use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Console\Command;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\RateLimiter;
+use Statamic\Events\EntryBlueprintFound;
 use Statamic\Events\EntryDeleted;
 use Statamic\Events\EntrySaved;
 use Statamic\Facades\User;
 use Statamic\Providers\AddonServiceProvider;
 use Statamic\Tags\Tags;
 use UAMSWeb\Aether\Lms\Blocks\CourseBlocks;
+use UAMSWeb\Aether\Lms\Certificates\BrowsershotRenderer;
+use UAMSWeb\Aether\Lms\Certificates\CertificateLogoField;
+use UAMSWeb\Aether\Lms\Certificates\CertificateRenderer;
+use UAMSWeb\Aether\Lms\Certificates\Certificates;
+use UAMSWeb\Aether\Lms\Certificates\IssueCertificate;
+use UAMSWeb\Aether\Lms\Certificates\VerifyController;
 use UAMSWeb\Aether\Lms\Console\EnrollGroups;
 use UAMSWeb\Aether\Lms\Console\InstallCollections;
 use UAMSWeb\Aether\Lms\Enrollment\CourseAccess;
 use UAMSWeb\Aether\Lms\Enrollment\EnrollController;
 use UAMSWeb\Aether\Lms\Enrollment\EnrollmentGuard;
 use UAMSWeb\Aether\Lms\Enrollment\ForgetCachedCourseContent;
+use UAMSWeb\Aether\Lms\Events\CourseCompleted;
 use UAMSWeb\Aether\Lms\Events\QuizPassed;
 use UAMSWeb\Aether\Lms\Progress\CompleteController;
 use UAMSWeb\Aether\Lms\Progress\CompleteOnPassedQuiz;
@@ -27,6 +35,7 @@ use UAMSWeb\Aether\Lms\Progress\ProgressMemo;
 use UAMSWeb\Aether\Lms\Quizzes\QuizController;
 use UAMSWeb\Aether\Lms\Quizzes\Quizzes;
 use UAMSWeb\Aether\Lms\Structure\Structure;
+use UAMSWeb\Aether\Lms\Tags\LmsCertificate;
 use UAMSWeb\Aether\Lms\Tags\LmsComplete;
 use UAMSWeb\Aether\Lms\Tags\LmsCourseList;
 use UAMSWeb\Aether\Lms\Tags\LmsCourseProgress;
@@ -82,6 +91,7 @@ class ServiceProvider extends AddonServiceProvider
      * @var list<class-string<Tags>>
      */
     protected $tags = [
+        LmsCertificate::class,
         LmsComplete::class,
         LmsCourseList::class,
         LmsCourseProgress::class,
@@ -109,6 +119,15 @@ class ServiceProvider extends AddonServiceProvider
     ];
 
     /**
+     * The container bindings: the renderer that turns a certificate into a PDF, which a site may rebind.
+     *
+     * @var array<class-string, class-string>
+     */
+    public $bindings = [
+        CertificateRenderer::class => BrowsershotRenderer::class,
+    ];
+
+    /**
      * The event listeners.
      *
      * @var array<class-string, list<class-string>>
@@ -120,6 +139,12 @@ class ServiceProvider extends AddonServiceProvider
         ],
         EntryDeleted::class => [
             ProgressMemo::class,
+        ],
+        EntryBlueprintFound::class => [
+            CertificateLogoField::class,
+        ],
+        CourseCompleted::class => [
+            IssueCertificate::class,
         ],
         QuizPassed::class => [
             CompleteOnPassedQuiz::class,
@@ -147,6 +172,9 @@ class ServiceProvider extends AddonServiceProvider
 
         // Serve the quiz blueprint, unless the quizzes or structure feature is off
         Quizzes::registerBlueprints();
+
+        // Serve the certificate blueprint, unless the certificates or structure feature is off
+        Certificates::registerBlueprints();
 
         // Offer the course list and course progress blocks to the page builder, unless the blocks or structure feature is off
         CourseBlocks::register($this->app->make(BlockRegistry::class));
@@ -179,6 +207,15 @@ class ServiceProvider extends AddonServiceProvider
             $user = User::current();
 
             return Limit::perMinute(is_int($attempts) && $attempts > 0 ? $attempts : 10)
+                ->by($user !== null ? 'user:'.CourseAccess::userId($user) : 'ip:'.$request->ip());
+        });
+
+        // Limit certificate verifications and downloads per signed-in user, or per address for a visitor
+        RateLimiter::for(VerifyController::RATE_LIMITER, function (Request $request): Limit {
+            $attempts = config('aether-lms.certificates.requests_per_minute');
+            $user = User::current();
+
+            return Limit::perMinute(is_int($attempts) && $attempts > 0 ? $attempts : 30)
                 ->by($user !== null ? 'user:'.CourseAccess::userId($user) : 'ip:'.$request->ip());
         });
     }

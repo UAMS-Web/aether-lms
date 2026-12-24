@@ -1,4 +1,4 @@
-Aether LMS adds courses, lessons, topics and quizzes to a Statamic site. It enrolls users, records each learner's progress and quiz attempts, and gates lessons by access mode and order. It is the Statamic replacement for LearnDash on UAMS sites.
+Aether LMS adds courses, lessons, topics and quizzes to a Statamic site. It enrolls users, records each learner's progress and quiz attempts, gates lessons by access mode and order, and issues certificates. It is the Statamic replacement for LearnDash on UAMS sites.
 
 This wiki holds the walkthrough, the task guides, troubleshooting and the reference. The [README](https://github.com/UAMS-Web/aether-lms#readme) keeps the overview, the requirements and installation.
 
@@ -12,6 +12,7 @@ This wiki holds the walkthrough, the task guides, troubleshooting and the refere
 - [Enrolling a user group](Enrolling-a-user-group.md): give every member of a Statamic user group a course, and fill in their enrollments.
 - [Opening lessons in order](Opening-lessons-in-order.md): lock each lesson until the ones before it are complete, and complete a lesson by passing its quiz.
 - [Adding course blocks to a page](Adding-course-blocks-to-a-page.md): place a course list or a learner's progress with the page builder.
+- [Issuing certificates](Issuing-certificates.md): give a course a certificate template, and let learners download and anyone verify the PDF.
 
 ## Troubleshooting
 
@@ -19,8 +20,8 @@ This wiki holds the walkthrough, the task guides, troubleshooting and the refere
 
 ## Reference
 
-- [Configuration](Configuration.md): the feature switches and the rate limits.
-- [Tags](Tags.md): `lms_enroll`, `lms_complete`, `lms_progress`, `lms_quiz`, `lms_course_list` and `lms_course_progress`.
+- [Configuration](Configuration.md): the feature switches, the rate limits and the certificate settings.
+- [Tags](Tags.md): `lms_enroll`, `lms_complete`, `lms_progress`, `lms_quiz`, `lms_course_list`, `lms_course_progress` and `lms_certificate`.
 - [Commands, routes and events](Commands-routes-and-events.md): the Artisan commands, the routes the controls post to, the database tables and the events.
 
 ## Project

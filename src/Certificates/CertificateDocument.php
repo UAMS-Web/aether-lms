@@ -1,0 +1,266 @@
+<?php
+
+declare(strict_types=1);
+
+namespace UAMSWeb\Aether\Lms\Certificates;
+
+use Illuminate\Contracts\Cache\LockTimeoutException;
+use Illuminate\Contracts\Filesystem\Filesystem;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Storage;
+use League\Flysystem\FilesystemException;
+use Statamic\Assets\Asset;
+use Statamic\Entries\Entry;
+use Statamic\Facades\Entry as Entries;
+use Statamic\Fields\Value;
+use Statamic\Sites\Site;
+use UAMSWeb\Aether\Lms\Records\IssuedCertificate;
+
+/**
+ * Builds an issued certificate's HTML from its template, and its PDF, which is stored after the first render.
+ *
+ * The PDF is rendered the first time it is downloaded rather than when the
+ * course is completed, so a slow or failing browser never holds up or breaks the
+ * request that completed the course; every later download serves the stored
+ * file. What the certificate says (name, course title, completion date) was
+ * fixed when it was issued.
+ */
+final readonly class CertificateDocument
+{
+    /**
+     * The heading used when the certificate's template has been deleted or has none.
+     */
+    public const string DEFAULT_HEADING = 'Certificate of Completion';
+
+    /**
+     * The body used when the certificate's template has been deleted or has none.
+     */
+    public const string DEFAULT_BODY = "This certifies that\n\n{learner_name}\n\nhas successfully completed\n\n{course_title}\n\nCompleted on {completion_date}";
+
+    /**
+     * @param  CertificateRenderer  $renderer  Turns the HTML into a PDF.
+     */
+    public function __construct(private CertificateRenderer $renderer) {}
+
+    /**
+     * The disk certificates are stored on: `aether-lms.certificates.disk`, the private `local` disk by default.
+     *
+     * @return Filesystem The disk.
+     */
+    public static function disk(): Filesystem
+    {
+        $disk = config('aether-lms.certificates.disk');
+
+        return Storage::disk(is_string($disk) && $disk !== '' ? $disk : 'local');
+    }
+
+    /**
+     * Where a certificate's PDF is stored on the disk.
+     *
+     * @param  IssuedCertificate  $certificate  The certificate.
+     * @return string The path.
+     */
+    public static function path(IssuedCertificate $certificate): string
+    {
+        return 'aether-lms/certificates/'.$certificate->code.'.pdf';
+    }
+
+    /**
+     * The stored PDF's path on the disk, rendering and storing it first when it is not stored yet.
+     *
+     * @param  IssuedCertificate  $certificate  The certificate.
+     * @return string The path on {@see self::disk()}.
+     *
+     * @throws CertificateRenderFailed When the PDF could not be rendered.
+     */
+    public function pdf(IssuedCertificate $certificate): string
+    {
+        // Serve the stored file when there is one
+        $disk = self::disk();
+        if ($certificate->path !== null && $disk->exists($certificate->path)) {
+            return $certificate->path;
+        }
+
+        // Render each certificate once at a time, so parallel first downloads start one browser and the others wait for its file
+        $seconds = Certificates::renderTimeout();
+        $path = null;
+        try {
+            Cache::lock('aether-lms:certificate:'.$certificate->code, $seconds + 30)
+                ->block($seconds + 5, function () use ($certificate, $disk, &$path): void {
+                    $path = $this->store($certificate->refresh(), $disk);
+                });
+        } catch (LockTimeoutException $lockTimeoutException) {
+            throw new CertificateRenderFailed("The certificate {$certificate->code} is still being prepared by another request.", 0, $lockTimeoutException);
+        }
+
+        return (string) $path;
+    }
+
+    /**
+     * Render and store the PDF, unless the request that held the lock before stored it.
+     *
+     * @param  IssuedCertificate  $certificate  The certificate, read again under the lock.
+     * @param  Filesystem  $disk  The certificate disk.
+     * @return string The path on the disk.
+     *
+     * @throws CertificateRenderFailed When the PDF could not be rendered or stored.
+     */
+    private function store(IssuedCertificate $certificate, Filesystem $disk): string
+    {
+        // Serve the file another request stored while this one waited
+        if ($certificate->path !== null && $disk->exists($certificate->path)) {
+            return $certificate->path;
+        }
+
+        // Render it, store it, and remember where
+        $path = self::path($certificate);
+        $pdf = $this->renderer->render($this->html($certificate));
+        try {
+            $stored = $disk->put($path, $pdf);
+        } catch (FilesystemException $filesystemException) {
+            throw new CertificateRenderFailed("The certificate {$certificate->code} was rendered but could not be stored at {$path}: {$filesystemException->getMessage()}", 0, $filesystemException);
+        }
+
+        if (! $stored) {
+            throw new CertificateRenderFailed("The certificate {$certificate->code} was rendered but could not be stored at {$path}.");
+        }
+
+        $certificate->path = $path;
+        $certificate->save();
+
+        return $path;
+    }
+
+    /**
+     * The certificate as a complete HTML document.
+     *
+     * @param  IssuedCertificate  $certificate  The certificate.
+     * @return string The HTML.
+     */
+    public function html(IssuedCertificate $certificate): string
+    {
+        // Read the template it was issued from, or the course's current one should that be gone
+        $template = Entries::find($certificate->template_id) ?? Certificates::templateFor($certificate->course_id);
+        $template = $template instanceof Entry ? $template : null;
+
+        $lang = self::lang($certificate);
+        $heading = $template instanceof Entry ? self::text($template, 'title') : '';
+        $body = $template instanceof Entry ? self::text($template, 'body') : '';
+
+        $html = response()->view('aether-lms::certificate', [
+            'lang' => $lang,
+            'heading' => $heading !== '' ? $heading : self::DEFAULT_HEADING,
+            'paragraphs' => self::paragraphs($body !== '' ? $body : self::DEFAULT_BODY, $certificate, $lang),
+            'course_title' => $certificate->course_title,
+            'logo' => $template instanceof Entry ? self::logo($template) : null,
+            'code' => $certificate->code,
+            'verify_url' => route(VerifyController::ROUTE, ['code' => $certificate->code]),
+        ])->getContent();
+
+        return is_string($html) ? $html : '';
+    }
+
+    /**
+     * A template's body as escaped HTML paragraphs, with its placeholders replaced.
+     *
+     * Each value is escaped and wrapped in a span a stylesheet can size. The
+     * replacement is one pass, so a name that itself contains a placeholder is
+     * printed as typed and not replaced again.
+     *
+     * @param  string  $body  The template's body, as typed.
+     * @param  IssuedCertificate  $certificate  The certificate whose values replace the placeholders.
+     * @param  string  $lang  The language the date's month is written in.
+     * @return list<string> Each paragraph's HTML.
+     */
+    public static function paragraphs(string $body, IssuedCertificate $certificate, string $lang): array
+    {
+        $values = [
+            '{learner_name}' => '<span class="lms-certificate-learner">'.e($certificate->learner_name).'</span>',
+            '{course_title}' => '<span class="lms-certificate-course">'.e($certificate->course_title).'</span>',
+            '{completion_date}' => '<span class="lms-certificate-date">'.e(self::date($certificate, $lang)).'</span>',
+        ];
+
+        $paragraphs = [];
+        foreach (preg_split('/\R\s*\R/', $body) ?: [] as $paragraph) {
+            $paragraph = trim($paragraph);
+            if ($paragraph !== '') {
+                $paragraphs[] = strtr(nl2br(e($paragraph), false), $values);
+            }
+        }
+
+        return $paragraphs;
+    }
+
+    /**
+     * The completion date as the certificate prints it: `aether-lms.certificates.date_format`, December 24, 2026 by default.
+     *
+     * @param  IssuedCertificate  $certificate  The certificate.
+     * @param  string  $lang  The language the month is written in.
+     * @return string The date.
+     */
+    public static function date(IssuedCertificate $certificate, string $lang): string
+    {
+        $format = config('aether-lms.certificates.date_format');
+
+        return $certificate->completed_at->settings(['locale' => $lang])->translatedFormat(is_string($format) && $format !== '' ? $format : 'F j, Y');
+    }
+
+    /**
+     * A template's logo as a data URL, so the browser rendering it needs no request to the site.
+     *
+     * @param  Entry  $template  The certificate template.
+     * @return ?string The data URL, or null when the template has no image logo.
+     */
+    public static function logo(Entry $template): ?string
+    {
+        if (! $template->has('logo')) {
+            return null;
+        }
+
+        $value = $template->augmentedValue('logo');
+        $asset = $value instanceof Value ? $value->value() : null;
+        if (is_iterable($asset)) {
+            foreach ($asset as $first) {
+                $asset = $first;
+                break;
+            }
+        }
+
+        if (! $asset instanceof Asset || ! $asset->isImage()) {
+            return null;
+        }
+
+        $contents = $asset->contents();
+
+        return is_string($contents) && $contents !== '' ? 'data:'.$asset->mimeType().';base64,'.base64_encode($contents) : null;
+    }
+
+    /**
+     * The language a certificate is written in: its course's site's, or the application's when the course is gone.
+     *
+     * @param  IssuedCertificate  $certificate  The certificate.
+     * @return string The language, such as `en`.
+     */
+    public static function lang(IssuedCertificate $certificate): string
+    {
+        $course = Entries::find($certificate->course_id);
+        $site = $course instanceof Entry ? $course->site() : null;
+        $lang = $site instanceof Site ? $site->lang() : null;
+
+        return is_string($lang) && $lang !== '' ? $lang : str_replace('_', '-', app()->getLocale());
+    }
+
+    /**
+     * A template field's text, trimmed.
+     *
+     * @param  Entry  $template  The certificate template.
+     * @param  string  $field  The field's handle.
+     * @return string The text, or an empty string when the field is empty or not text.
+     */
+    private static function text(Entry $template, string $field): string
+    {
+        $value = $template->value($field);
+
+        return is_string($value) ? trim($value) : '';
+    }
+}
