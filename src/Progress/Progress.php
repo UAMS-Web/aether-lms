@@ -29,6 +29,10 @@ use UAMSWeb\Aether\Lms\Structure\Structure;
  * order; progress and course completion count lessons only, not topics. A
  * lesson or topic that owns a live quiz is completed only by passing every
  * such quiz ({@see CompleteOnPassedQuiz}), never by hand.
+ *
+ * A course's lessons, the quizzes by owner and a learner's completions are
+ * worked out once per request and shared by every tag on the page
+ * ({@see ProgressMemo}).
  */
 final readonly class Progress
 {
@@ -40,10 +44,12 @@ final readonly class Progress
     /**
      * @param  CourseAccess  $access  Resolves a lesson's or topic's course, and who is staff.
      * @param  LearnerRecords  $records  Reads and records completions.
+     * @param  ProgressMemo  $memo  Keeps what this request has already worked out.
      */
     public function __construct(
         private CourseAccess $access,
         private LearnerRecords $records,
+        private ProgressMemo $memo,
     ) {}
 
     /**
@@ -84,8 +90,20 @@ final readonly class Progress
      */
     public function lessons(Entry $course): array
     {
-        // Read the order the course as written sets, with a repeat kept at its first place
         $course = CourseAccess::origin($course);
+
+        return $this->memo->lessons(CourseAccess::entryId($course), fn (): array => $this->resolveLessons($course));
+    }
+
+    /**
+     * A course's lessons, worked out from its entries.
+     *
+     * @param  Entry  $course  A course entry, as written.
+     * @return list<Entry> The live lessons, as written, that the course lists and that name it, each once and in its first place.
+     */
+    private function resolveLessons(Entry $course): array
+    {
+        // Read the order the course as written sets, with a repeat kept at its first place
         $lessons = [];
         foreach (array_unique(CourseOutline::ids($course->value('lessons'))) as $id) {
             // Keep a live lesson that names this course
@@ -113,19 +131,31 @@ final readonly class Progress
             return [];
         }
 
-        // Match each live quiz's owner against the entry as written
-        $id = CourseAccess::origin($entry)->id();
-        $quizzes = [];
+        // Look the entry as written up in the index of live quizzes by owner
+        $index = $this->memo->quizzes(fn (): array => self::indexQuizzes());
+
+        return $index[CourseAccess::entryId(CourseAccess::origin($entry))] ?? [];
+    }
+
+    /**
+     * The live quizzes, by the id of the entry that owns them.
+     *
+     * @return array<string, list<Entry>> The quizzes each owner has, one per quiz however many sites it is localized in.
+     */
+    private static function indexQuizzes(): array
+    {
+        // Key each live quiz by its owner, as written, and by its own id, so a localization counts once
+        $byOwner = [];
         foreach (Entries::whereCollection(Quizzes::COLLECTION)->all() as $quiz) {
             if ($quiz instanceof Entry && CourseOutline::live($quiz, Quizzes::COLLECTION) instanceof Entry) {
                 $owner = QuizTaking::ownerOf($quiz);
-                if ($owner instanceof Entry && $owner->id() === $id) {
-                    $quizzes[QuizTaking::id($quiz)] = $quiz;
+                if ($owner instanceof Entry) {
+                    $byOwner[CourseAccess::entryId($owner)][QuizTaking::id($quiz)] = $quiz;
                 }
             }
         }
 
-        return array_values($quizzes);
+        return array_map(array_values(...), $byOwner);
     }
 
     /**
@@ -137,7 +167,7 @@ final readonly class Progress
      */
     public function isComplete(?User $user, Entry $entry): bool
     {
-        return $user instanceof User && $this->records->hasCompleted(CourseAccess::userId($user), CourseAccess::entryId(CourseAccess::origin($entry)));
+        return $user instanceof User && $this->hasCompleted(CourseAccess::userId($user), CourseAccess::entryId(CourseAccess::origin($entry)));
     }
 
     /**
@@ -308,10 +338,24 @@ final readonly class Progress
      */
     private function counts(string $userId, Entry $course): array
     {
-        $done = $this->records->completions($userId)->pluck('entry_id')->all();
         $lessons = $this->lessons($course);
-        $completed = count(array_filter($lessons, fn (Entry $lesson): bool => in_array(CourseAccess::entryId($lesson), $done, true)));
+        $completed = count(array_filter($lessons, fn (Entry $lesson): bool => $this->hasCompleted($userId, CourseAccess::entryId($lesson))));
 
         return ['completed' => $completed, 'total' => count($lessons)];
+    }
+
+    /**
+     * Whether a user has completed an entry, reading their completions once per request.
+     *
+     * @param  string  $userId  The user id.
+     * @param  string  $entryId  The entry id, as written.
+     * @return bool True when a completion is recorded.
+     */
+    private function hasCompleted(string $userId, string $entryId): bool
+    {
+        return $this->memo->hasCompleted($userId, $entryId, fn (): array => array_values(array_filter(
+            $this->records->completions($userId)->pluck('entry_id')->all(),
+            is_string(...),
+        )));
     }
 }
