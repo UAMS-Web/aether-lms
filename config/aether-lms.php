@@ -121,4 +121,53 @@ return [
         'completions_per_minute' => (int) env('AETHER_LMS_COMPLETIONS', 30),
     ],
 
+    /*
+    |--------------------------------------------------------------------------
+    | Certificates
+    |--------------------------------------------------------------------------
+    |
+    | A certificate is rendered to PDF by a headless Chromium through
+    | spatie/browsershot the first time its learner downloads it, then stored.
+    | The server needs Node, the `puppeteer` npm package and a browser; the
+    | browsershot settings say where each is when Browsershot does not find it
+    | on its own.
+    |
+    | disk                 The filesystem disk the PDFs are stored on. Keep it
+    |                      private: the download route checks who asks.
+    |
+    | date_format          How the completion date is printed, as a PHP date
+    |                      format, with the month in the course's language.
+    |
+    | logo_container       The asset container a template's logo is picked
+    |                      from. Empty uses the site's only container; a site
+    |                      with several and none named here gets no logo field.
+    |
+    | requests_per_minute  How many verification and download requests one
+    |                      user, or one address for a visitor, may make in a
+    |                      minute.
+    |
+    | browsershot          node_binary, npm_binary: the Node and npm commands.
+    |                      node_modules_path: the `node_modules` directory
+    |                      holding puppeteer. chrome_path: the browser to run.
+    |                      timeout: seconds before a render gives up.
+    |                      no_sandbox: run Chromium without its sandbox, which
+    |                      some containers need.
+    |
+    */
+
+    'certificates' => [
+        'disk' => env('AETHER_LMS_CERTIFICATE_DISK', 'local'),
+        'date_format' => env('AETHER_LMS_CERTIFICATE_DATE_FORMAT', 'F j, Y'),
+        'logo_container' => env('AETHER_LMS_CERTIFICATE_LOGO_CONTAINER'),
+        'requests_per_minute' => (int) env('AETHER_LMS_CERTIFICATE_REQUESTS', 30),
+        'browsershot' => [
+            'node_binary' => env('AETHER_LMS_NODE_BINARY'),
+            'npm_binary' => env('AETHER_LMS_NPM_BINARY'),
+            'node_modules_path' => env('AETHER_LMS_NODE_MODULES_PATH'),
+            'chrome_path' => env('AETHER_LMS_CHROME_PATH'),
+            'timeout' => (int) env('AETHER_LMS_CERTIFICATE_TIMEOUT', 60),
+            'no_sandbox' => (bool) env('AETHER_LMS_CHROME_NO_SANDBOX', false),
+        ],
+    ],
+
 ];

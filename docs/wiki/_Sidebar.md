@@ -10,6 +10,7 @@
 - [Enrolling a user group](Enrolling-a-user-group.md)
 - [Opening lessons in order](Opening-lessons-in-order.md)
 - [Adding course blocks to a page](Adding-course-blocks-to-a-page.md)
+- [Issuing certificates](Issuing-certificates.md)
 
 **Troubleshooting**
 

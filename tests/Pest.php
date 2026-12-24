@@ -13,4 +13,4 @@ declare(strict_types=1);
 
 use UAMSWeb\Aether\Lms\Tests\TestCase;
 
-pest()->extend(TestCase::class)->in('Integration');
+pest()->extend(TestCase::class)->in('Integration', 'Render');

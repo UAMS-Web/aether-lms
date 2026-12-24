@@ -10,12 +10,12 @@ Each switch is on by default, and a switch missing from a published copy counts 
 
 | Key | Environment variable | Effect when off |
 | --- | --- | --- |
-| `features.structure` | `AETHER_LMS_STRUCTURE` | The course, lesson, topic and quiz blueprints are not served, `aether-lms:install-collections` refuses to run, the page builder blocks are withdrawn, progress stops, and so do quizzes: `lms_quiz` renders nothing and the quiz route answers 404. |
+| `features.structure` | `AETHER_LMS_STRUCTURE` | The course, lesson, topic, quiz and certificate blueprints are not served, `aether-lms:install-collections` refuses to run, the page builder blocks are withdrawn, progress stops, and so do quizzes: `lms_quiz` renders nothing and the quiz route answers 404. |
 | `features.quizzes` | `AETHER_LMS_QUIZZES` | The quiz blueprint is not served, `aether-lms:install-collections` skips `lms_quizzes`, `lms_quiz` renders nothing, the quiz route answers 404, and a lesson with a quiz can be completed by hand. |
 | `features.enrollment` | `AETHER_LMS_ENROLLMENT` | Every course's lessons and topics can be viewed by anyone, `lms_enroll` renders nothing, the enroll route answers 404, and `aether-lms:enroll-groups` refuses to run. Completing a lesson and taking a quiz in a `free` or `closed` course still need an enrollment, a group membership or staff. Linear progression still locks lessons. |
 | `features.progress` | `AETHER_LMS_PROGRESS` | `lms_complete` and `lms_progress` render nothing, the completion route answers 404, and no lesson is locked. |
 | `features.groups` | `AETHER_LMS_GROUPS` | A course's **User groups** field is ignored, and `aether-lms:enroll-groups` refuses to run. |
-| `features.certificates` | `AETHER_LMS_CERTIFICATES` | Nothing yet: certificates are planned. |
+| `features.certificates` | `AETHER_LMS_CERTIFICATES` | The certificate blueprint is not served, `aether-lms:install-collections` skips `lms_certificates`, completing a course issues no certificate, and the verification and download routes answer 404. Certificates already issued stay in their table. |
 | `features.dashboard` | `AETHER_LMS_DASHBOARD` | Nothing yet: the learner dashboard is planned. |
 | `features.reporting` | `AETHER_LMS_REPORTING` | Nothing yet: reporting is planned. |
 | `features.blocks` | `AETHER_LMS_BLOCKS` | The Course List and Course Progress blocks leave the page builder picker, and a page that stored one renders nothing in its place. To take one block out of the picker alone, list its handle in the page builder's `blocks.disabled` config; a page that already holds it keeps drawing it. |
@@ -28,6 +28,21 @@ Each switch is on by default, and a switch missing from a published copy counts 
 | `enrollment.attempts_per_minute` | `AETHER_LMS_ENROLL_ATTEMPTS` | `10` | Enroll requests a minute, per user, or per address for a visitor. |
 | `quizzes.submissions_per_minute` | `AETHER_LMS_QUIZ_SUBMISSIONS` | `10` | Quiz submissions a minute per user, across every quiz. |
 | `progress.completions_per_minute` | `AETHER_LMS_COMPLETIONS` | `30` | Requests to mark a lesson or topic complete, a minute per user. |
+| `certificates.requests_per_minute` | `AETHER_LMS_CERTIFICATE_REQUESTS` | `30` | Certificate verification and download requests a minute, per user, or per address for a visitor. |
+
+## Certificates
+
+| Key | Environment variable | Default | Effect |
+| --- | --- | --- | --- |
+| `certificates.disk` | `AETHER_LMS_CERTIFICATE_DISK` | `local` | The filesystem disk rendered PDFs are stored on, under `aether-lms/certificates/`. Keep it private: the download route checks who asks, and a public disk would not. |
+| `certificates.date_format` | `AETHER_LMS_CERTIFICATE_DATE_FORMAT` | `F j, Y` | The PHP date format of `{completion_date}`, with the month in the course's site language. |
+| `certificates.logo_container` | `AETHER_LMS_CERTIFICATE_LOGO_CONTAINER` | empty | The asset container a template's logo is picked from. Empty uses the site's only container; a site with several and none named gets no logo field. |
+| `certificates.browsershot.node_binary` | `AETHER_LMS_NODE_BINARY` | empty | The Node command, when Browsershot does not find `node` on its own. |
+| `certificates.browsershot.npm_binary` | `AETHER_LMS_NPM_BINARY` | empty | The npm command, likewise. |
+| `certificates.browsershot.node_modules_path` | `AETHER_LMS_NODE_MODULES_PATH` | empty | The `node_modules` directory holding `puppeteer`, when it is not the site's own. |
+| `certificates.browsershot.chrome_path` | `AETHER_LMS_CHROME_PATH` | empty | The browser to run, in place of the `chrome-headless-shell` Puppeteer installed. |
+| `certificates.browsershot.timeout` | `AETHER_LMS_CERTIFICATE_TIMEOUT` | `60` | Seconds before a render gives up. |
+| `certificates.browsershot.no_sandbox` | `AETHER_LMS_CHROME_NO_SANDBOX` | `false` | Runs Chromium without its sandbox, which some containers need. Leave it off where the sandbox runs. |
 
 ## Example
 

@@ -77,7 +77,7 @@ permissions:
 jobs:
   # The shared chain. Its checks report as `checks / <job name> (<operating system>)`.
   checks:
-    uses: UAMS-Web/uams-ci-workflows/.github/workflows/ci.yml@v0.34.0
+    uses: UAMS-Web/uams-ci-workflows/.github/workflows/ci.yml@v0.36.0
     # Budget kill-switch: see the RUN_REMOTE_CI note in the header.
     if: vars.RUN_REMOTE_CI != 'false'
     with:
@@ -312,7 +312,8 @@ jobs:
 
   # The learner record tables (`database/migrations`) must migrate forward and back, and keep their
   # unique constraints, on every database a site runs, and every job above runs on SQLite only. These
-  # legs run the record tests against MySQL and PostgreSQL service containers, serially, because
+  # legs run the record and certificate tests against MySQL and PostgreSQL service containers
+  # (certificates rely on each engine's insert-or-ignore and its column lengths), serially, because
   # `RefreshDatabase` rebuilds the one database each leg has. Two jobs rather than one matrix job,
   # for the reason the compatibility legs give above.
   database-mysql:
@@ -343,7 +344,7 @@ jobs:
       - uses: ./.github/actions/setup
         with:
           php-version: '8.4'
-      - run: vendor/bin/pest tests/Integration/Records
+      - run: vendor/bin/pest tests/Integration/Records tests/Integration/Certificates
 
   database-pgsql:
     name: Database (PostgreSQL)
@@ -374,7 +375,41 @@ jobs:
       - uses: ./.github/actions/setup
         with:
           php-version: '8.4'
-      - run: vendor/bin/pest tests/Integration/Records
+      - run: vendor/bin/pest tests/Integration/Records tests/Integration/Certificates
+
+  # A certificate is a PDF rendered by a headless Chromium through spatie/browsershot (decided on
+  # UAMS-Web/aether-lms#11), and the bar is a tagged PDF with its language set and its title shown.
+  # No other job has Node's `puppeteer` package and a browser, so `tests/Render` sits outside the
+  # Unit and Integration suites and runs here, on a real render. `.puppeteerrc.cjs` keeps `npm ci`
+  # from downloading a browser, so this job installs the one Browsershot launches. Chromium's
+  # sandbox needs unprivileged user namespaces, which the Ubuntu runner restricts, so the render runs
+  # without it; the test fails, rather than skips, when no browser starts.
+  # cspell:ignore puppeteerrc
+  certificate-render:
+    name: Certificate PDF (real render)
+    runs-on: ubuntu-latest
+    # Budget kill-switch: see the RUN_REMOTE_CI note in the header.
+    if: vars.RUN_REMOTE_CI != 'false'
+    timeout-minutes: 15
+    env:
+      AETHER_LMS_CHROME_NO_SANDBOX: 'true'
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup
+        with:
+          php-version: '8.4'
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+
+      - name: Pin npm to the engines floor
+        run: npm install -g npm@^11.10.0
+
+      - run: npm ci
+      - name: Install the browser Browsershot launches
+        run: npx puppeteer browsers install chrome-headless-shell
+      - run: vendor/bin/pest tests/Render
 
   # The aggregate a ruleset requires; see THE `CI` AGGREGATE in the header. `always()` runs it
   # when a needed job failed, so it reports a failure rather than staying pending. It also carries
@@ -382,7 +417,7 @@ jobs:
   # otherwise fail on those skips and block every merge, where the switch means "nothing ran".
   ci:
     name: CI
-    needs: [checks, decision-log, audit, scripts, spell, built-assets, parallel-safe, compatibility-lowest, compatibility-highest, compatibility-php85, database-mysql, database-pgsql]
+    needs: [checks, decision-log, audit, scripts, spell, built-assets, parallel-safe, compatibility-lowest, compatibility-highest, compatibility-php85, database-mysql, database-pgsql, certificate-render]
     if: always() && vars.RUN_REMOTE_CI != 'false'
     runs-on: ubuntu-latest
     timeout-minutes: 5
