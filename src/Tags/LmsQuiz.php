@@ -11,6 +11,7 @@ use Statamic\Forms\RenderableField;
 use Statamic\Tags\Concerns\RendersForms;
 use Statamic\Tags\Tags;
 use UAMSWeb\Aether\Lms\Enrollment\CourseAccess;
+use UAMSWeb\Aether\Lms\Enrollment\EnrollmentGuard;
 use UAMSWeb\Aether\Lms\Enrollment\EnrollmentState;
 use UAMSWeb\Aether\Lms\Quizzes\QuizController;
 use UAMSWeb\Aether\Lms\Quizzes\QuizScoring;
@@ -28,6 +29,9 @@ use UAMSWeb\Aether\Lms\Quizzes\QuizTaking;
  * a user at the attempt limit sees that they have no attempts left. It renders
  * nothing when quizzes are switched off or the id names no live quiz with a
  * live course.
+ *
+ * A page that renders it is sent uncacheable, as the guard marks it, so Statamic's
+ * static cache never serves one learner's result or standing to another.
  */
 final class LmsQuiz extends Tags
 {
@@ -39,6 +43,11 @@ final class LmsQuiz extends Tags
      * @var string
      */
     protected static $handle = 'lms_quiz';
+
+    /**
+     * The error bag a rejected submission's errors are kept in, which each question's field shows.
+     */
+    public const string ERROR_BAG = 'aether-lms-quiz';
 
     /**
      * Render the quiz.
@@ -54,6 +63,9 @@ final class LmsQuiz extends Tags
         if (! $quiz instanceof Entry || ! $course instanceof Entry) {
             return '';
         }
+
+        // Keep the page out of every cache: what it shows depends on who asks, and on their last result
+        request()->attributes->set(EnrollmentGuard::PER_USER, true);
 
         // Gather where the user stands, the result of a submission just made, and the questions to answer
         $user = User::current();
@@ -99,7 +111,7 @@ final class LmsQuiz extends Tags
             }
 
             $field = new Field($handle, $config);
-            $renderable = $this->getRenderableField($field, 'aether-lms-quiz')['field'] ?? null;
+            $renderable = $this->getRenderableField($field, self::ERROR_BAG)['field'] ?? null;
             $questions[] = ['handle' => $handle, 'question' => $text, 'type' => (string) $type, 'field' => $renderable instanceof RenderableField ? $renderable->toHtml() : ''];
         }
 

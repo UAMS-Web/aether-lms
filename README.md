@@ -48,6 +48,8 @@ A quiz is taken by a signed-in user who may view its course (an enrolled learner
 
 An attempt at a quiz with a free-text question is recorded as pending review and not passed, and the learner is told their result waits for review. Reviewing it is not part of this release.
 
+A page that renders `{{ lms_quiz }}` is sent with `X-Statamic-Uncacheable` and `Cache-Control: private, no-store`, so Statamic's static cache never serves one learner's result or standing to another. A choice answer longer than 1,000 characters, a free-text answer longer than 10,000, or an answer in the wrong shape sends the learner back with the error beside the question and uses no attempt. The attempt limit is enforced under a lock in the site's cache store, which holds across concurrent requests only on a store every web worker shares and that supports locks (`file` on one server, `redis` or `database`).
+
 ## Learner records
 
 Enrollments, completed lessons and topics, and quiz attempts live in three database tables: `lms_enrollments`, `lms_progress` and `lms_quiz_attempts`. Create them with the host's own migrations:

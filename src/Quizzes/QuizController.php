@@ -7,12 +7,15 @@ namespace UAMSWeb\Aether\Lms\Quizzes;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
+use Illuminate\Support\Facades\Validator;
+use Illuminate\Validation\ValidationException;
 use Statamic\Entries\Entry;
 use Statamic\Facades\User;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 use UAMSWeb\Aether\Forms\Settings\Scoring\Quiz\QuizQuestionResult;
 use UAMSWeb\Aether\Lms\Enrollment\CourseAccess;
 use UAMSWeb\Aether\Lms\Enrollment\EnrollmentState;
+use UAMSWeb\Aether\Lms\Tags\LmsQuiz;
 
 /**
  * Scores the signed-in user's answers to a quiz and records the attempt:
@@ -38,6 +41,21 @@ final readonly class QuizController
     public const string ROUTE = 'statamic.aether-lms.quiz';
 
     /**
+     * The longest free-text answer kept, in characters.
+     */
+    public const int MAX_TEXT = 10000;
+
+    /**
+     * The longest choice answer accepted: an answer label, in characters.
+     */
+    public const int MAX_LABEL = 1000;
+
+    /**
+     * The most answers a checkbox question accepts.
+     */
+    public const int MAX_CHOICES = 100;
+
+    /**
      * @param  QuizTaking  $taking  Decides who may submit, and scores and records the attempt.
      * @param  EnrollmentState  $state  Builds the explanation page's values.
      */
@@ -55,6 +73,52 @@ final readonly class QuizController
     public static function resultKey(string $quizId): string
     {
         return 'aether-lms.quiz-result.'.$quizId;
+    }
+
+    /**
+     * The submitted answers to a quiz's questions, checked against the shape each takes.
+     *
+     * A choice question takes an answer label, or a list of them for checkboxes,
+     * and a free-text question a string of at most {@see self::MAX_TEXT}
+     * characters; anything else sends the learner back with the errors, which
+     * `{{ lms_quiz }}` shows beside each question, and uses no attempt.
+     *
+     * @param  Request  $request  The submission.
+     * @param  Entry  $quiz  The quiz entry.
+     * @param  string  $back  The page to send the learner back to.
+     * @return array<string, mixed> The answers, keyed by question; an unanswered question is null.
+     *
+     * @throws ValidationException When an answer has the wrong shape or is too long.
+     */
+    private function answers(Request $request, Entry $quiz, string $back): array
+    {
+        // Name the shape each question's answer takes
+        $questions = QuizScoring::questions($quiz);
+        $rules = [];
+        foreach ($questions as $handle => $question) {
+            if (($question['type'] ?? null) === 'free_text') {
+                $rules[$handle] = ['nullable', 'string', 'max:'.self::MAX_TEXT];
+            } elseif (($question['question_fieldtype'] ?? 'radio') === 'checkboxes') {
+                $rules[$handle] = ['nullable', 'array', 'max:'.self::MAX_CHOICES];
+                $rules[$handle.'.*'] = ['string', 'max:'.self::MAX_LABEL];
+            } else {
+                $rules[$handle] = ['nullable', 'string', 'max:'.self::MAX_LABEL];
+            }
+        }
+
+        // Check the submission, returning the learner to the quiz with the errors
+        try {
+            $valid = Validator::make($request->only(array_keys($questions)), $rules)->validateWithBag(LmsQuiz::ERROR_BAG);
+        } catch (ValidationException $validationException) {
+            throw $validationException->redirectTo($back);
+        }
+
+        $answers = [];
+        foreach (array_keys($questions) as $handle) {
+            $answers[$handle] = $valid[$handle] ?? null;
+        }
+
+        return $answers;
     }
 
     /**
@@ -101,11 +165,8 @@ final readonly class QuizController
             return redirect(EnrollmentState::loginUrl($back));
         }
 
-        // Take only the answers to the quiz's own questions
-        $answers = [];
-        foreach (array_keys(QuizScoring::questions($entry)) as $handle) {
-            $answers[$handle] = $request->input($handle);
-        }
+        // Take only the answers to the quiz's own questions, each in the shape its question takes
+        $answers = $this->answers($request, $entry, $back);
 
         // Refuse a user who may not view the course; one at the limit goes back to see why
         $outcome = $this->taking->submit($entry, $user, $answers);

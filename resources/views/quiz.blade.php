@@ -42,6 +42,9 @@
     @elseif ($refusal === 'limit-reached')
         <p class="lms-quiz__status">You have used every attempt this quiz allows, so you cannot submit it again.</p>
     @else
+        @if ($result && ($result['refusal'] ?? null) === 'busy')
+            <p class="lms-quiz__status">Your answers were not taken because another submission of this quiz was still being scored. Submit them again.</p>
+        @endif
         <form method="POST" action="{{ $submit_url }}" class="lms-quiz__form">
             @csrf
             @foreach ($questions as $question)

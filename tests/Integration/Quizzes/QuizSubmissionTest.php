@@ -2,17 +2,23 @@
 
 declare(strict_types=1);
 
+use Illuminate\Contracts\Cache\Lock;
+use Illuminate\Contracts\Cache\LockTimeoutException;
 use Illuminate\Filesystem\Filesystem;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Event;
 use Statamic\Entries\Collection as StatamicCollection;
+use Statamic\Entries\Entry;
 use Statamic\Facades\Antlers;
 use Statamic\Facades\Collection;
 use UAMSWeb\Aether\Lms\Events\QuizPassed;
 use UAMSWeb\Aether\Lms\Quizzes\QuizController;
+use UAMSWeb\Aether\Lms\Quizzes\QuizTaking;
 use UAMSWeb\Aether\Lms\Quizzes\Quizzes;
 use UAMSWeb\Aether\Lms\Records\LearnerRecords;
 use UAMSWeb\Aether\Lms\Records\QuizAttempt;
+use UAMSWeb\Aether\Lms\Structure\Structure;
 
 /**
  * `POST /!/aether-lms/quiz/{quiz}` scores a learner's answers and records the
@@ -130,6 +136,26 @@ it('refuses a submission past the attempt limit, and says why in place of the fo
         ->and($html)->not->toContain('<form');
 });
 
+it('counts attempts against the limit as it now stands, and treats a stored limit of 0 as none', function (int $limit, bool $taken): void {
+    // Record two attempts, then set the quiz's limit
+    enrollInFreeCourse('learner');
+    $this->actingAs(enrollmentUser('learner'));
+    $this->from('/lms_lessons/free-lesson')->post('/!/aether-lms/quiz/quiz', ['q1' => 'Wrong']);
+    $this->from('/lms_lessons/free-lesson')->post('/!/aether-lms/quiz/quiz', ['q1' => 'Wrong']);
+    $quiz = mustBe(Entry::class, Statamic\Facades\Entry::find('quiz'), 'quiz');
+    $quiz->set('attempt_limit', $limit);
+    $quiz->save();
+
+    // Submit once more
+    $this->from('/lms_lessons/free-lesson')->post('/!/aether-lms/quiz/quiz', ['q1' => 'Right']);
+
+    // Expect the third attempt taken only when the limit allows it
+    expect(QuizAttempt::query()->count())->toBe($taken ? 3 : 2);
+})->with([
+    'lowered below the attempts made' => [1, false],
+    'stored as 0' => [0, true],
+]);
+
 it('refuses a user who is not enrolled in the course, recording nothing', function (): void {
     // Submit as a signed-in user with no enrollment
     $this->actingAs(enrollmentUser('stranger'));
@@ -202,6 +228,9 @@ it('answers 404 when quizzes are off, the id names no quiz, or its course is not
         'unknown quiz' => $quiz = 'nothing',
         'draft course' => enrollmentCourse('free', 'free', published: false),
         'a lesson, not a quiz' => $quiz = 'free-lesson',
+        'a draft lesson as owner' => outlineEntry(Structure::LESSONS, 'free-lesson', ['course' => 'free'], published: false),
+        'a missing owner' => outlineEntry(Quizzes::COLLECTION, 'quiz', ['title' => 'Check-in', 'owner' => 'gone', 'pass_percent' => 80]),
+        'another quiz as owner' => outlineEntry(Quizzes::COLLECTION, 'quiz', ['title' => 'Check-in', 'owner' => 'written', 'pass_percent' => 80]),
         default => throw new LogicException("No case {$case}"),
     };
 
@@ -213,7 +242,7 @@ it('answers 404 when quizzes are off, the id names no quiz, or its course is not
     $response->assertNotFound();
     expect(QuizAttempt::query()->count())->toBe(0)
         ->and(renderQuizTag($quiz))->toBe('');
-})->with(['quizzes off', 'unknown quiz', 'draft course', 'a lesson, not a quiz']);
+})->with(['quizzes off', 'unknown quiz', 'draft course', 'a lesson, not a quiz', 'a draft lesson as owner', 'a missing owner', 'another quiz as owner']);
 
 it('renders each choice question through the form-settings quiz field, with the answer labels only', function (): void {
     // Render the quiz for an enrolled learner
@@ -228,6 +257,85 @@ it('renders each choice question through the form-settings quiz field, with the 
         ->and($html)->toContain('value="Wrong"')
         ->and($html)->not->toContain('is_correct')
         ->and($html)->not->toContain('Right is right.');
+});
+
+it('sends a page carrying the quiz uncacheable, whatever course it is on and whether enrollment is on', function (bool $enrollment): void {
+    // Put the quiz on the open course's lesson, whose page the guard otherwise passes through, and leave the topic without it
+    config()->set('aether-lms.features.enrollment', $enrollment);
+    $lesson = mustBe(Entry::class, Statamic\Facades\Entry::find('open-lesson'), 'lesson');
+    $lesson->template('lms-fixture-quiz');
+    $lesson->save();
+
+    // Ask for both pages as a signed-in learner
+    $this->actingAs(enrollmentUser('learner'));
+    $withQuiz = $this->get('/lms_lessons/open-lesson');
+    $withoutQuiz = $this->get('/lms_topics/open-topic');
+
+    // Expect only the page with the quiz marked uncacheable and private
+    $withQuiz->assertOk()->assertSee('Submit answers')
+        ->assertHeader('X-Statamic-Uncacheable', 'true')
+        ->assertHeader('Cache-Control', 'no-store, private');
+    $withoutQuiz->assertOk()->assertHeaderMissing('X-Statamic-Uncacheable');
+})->with(['enrollment on' => true, 'enrollment off' => false]);
+
+it('refuses an answer in the wrong shape or too long, using no attempt', function (array $answers, string $field): void {
+    // Submit the answers as a signed-in learner on the open course
+    $this->actingAs(enrollmentUser('learner'));
+    $response = $this->from('/lms_courses/open')->post('/!/aether-lms/quiz/written', $answers);
+
+    // Expect a return to the page with the error on that question, and no attempt
+    $response->assertRedirect('/lms_courses/open')->assertSessionHasErrors([$field], null, 'aether-lms-quiz');
+    expect(QuizAttempt::query()->count())->toBe(0);
+})->with([
+    'a nested free-text answer' => [['q1' => 'Right', 'q2' => ['a' => ['b' => 'c']]], 'q2'],
+    'an over-long free-text answer' => [['q1' => 'Right', 'q2' => str_repeat('x', 10001)], 'q2'],
+    'a list for a single-answer question' => [['q1' => ['Right'], 'q2' => 'Fine.'], 'q1'],
+]);
+
+it('returns a rejected submission from another host to the course, not there', function (): void {
+    // Submit a nested answer with a referrer on another host
+    $this->actingAs(enrollmentUser('learner'));
+    $response = $this->withHeader('referer', 'https://elsewhere.example/page')->post('/!/aether-lms/quiz/written', ['q1' => ['Right'], 'q2' => 'Fine.']);
+
+    // Expect the course page
+    $response->assertRedirect('/lms_courses/open');
+});
+
+it('takes a list of labels for a checkbox question, and refuses anything else in it', function (mixed $answer, bool $taken): void {
+    // A quiz on the open course with one checkbox question
+    outlineEntry(Quizzes::COLLECTION, 'boxes', ['title' => 'Boxes', 'owner' => 'open', 'pass_percent' => 50, 'questions' => [
+        ['id' => 'q1', 'type' => 'choice', 'enabled' => true, 'question' => 'Pick both', 'question_fieldtype' => 'checkboxes', 'weighted_score_query' => false, 'options' => [
+            ['id' => 'a', 'is_correct' => true, 'label' => 'A'],
+            ['id' => 'b', 'is_correct' => true, 'label' => 'B'],
+        ]],
+    ]]);
+
+    // Submit the answer
+    $this->actingAs(enrollmentUser('learner'));
+    $this->from('/lms_courses/open')->post('/!/aether-lms/quiz/boxes', ['q1' => $answer]);
+
+    // Expect it taken or refused
+    expect(QuizAttempt::query()->count())->toBe($taken ? 1 : 0);
+})->with([
+    'a list of labels' => [['A', 'B'], true],
+    'a nested list' => [[['A']], false],
+]);
+
+it('refuses a submission whose lock it cannot take in time, recording nothing', function (): void {
+    // Load the quiz and the service, then make every lock time out
+    $quiz = mustBe(Entry::class, Statamic\Facades\Entry::find('written'), 'quiz');
+    $taking = app(QuizTaking::class);
+    $user = enrollmentUser('learner');
+    $lock = Mockery::mock(Lock::class);
+    $lock->shouldReceive('block')->once()->with(5)->andThrow(new LockTimeoutException);
+    Cache::shouldReceive('lock')->once()->andReturn($lock);
+
+    // Submit through the service
+    $outcome = $taking->submit($quiz, $user, ['q1' => 'Right']);
+
+    // Expect the busy refusal and no attempt
+    expect($outcome['refusal'])->toBe('busy')
+        ->and(QuizAttempt::query()->count())->toBe(0);
 });
 
 it('renders a free-text question as a textarea', function (): void {

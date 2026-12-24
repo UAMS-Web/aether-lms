@@ -48,6 +48,11 @@ final readonly class QuizTaking
     public const string LIMIT_REACHED = 'limit-reached';
 
     /**
+     * Why a submission was not taken: another by the same user held the quiz too long.
+     */
+    public const string BUSY = 'busy';
+
+    /**
      * @param  CourseAccess  $access  Decides who may view a course.
      * @param  LearnerRecords  $records  Reads and records attempts.
      * @param  QuizScoring  $scoring  Scores a set of answers.
@@ -66,7 +71,7 @@ final readonly class QuizTaking
      */
     public static function quiz(mixed $id): ?Entry
     {
-        if (! Quizzes::enabled() || ! is_string($id) && ! is_int($id) || (string) $id === '') {
+        if (! Quizzes::enabled() || ! is_string($id) && ! is_int($id)) {
             return null;
         }
 
@@ -87,7 +92,7 @@ final readonly class QuizTaking
         $owner = $owner instanceof Entry ? CourseAccess::origin($owner) : null;
 
         $collection = $owner?->collectionHandle();
-        if (! $owner instanceof Entry || ! in_array($collection, [Structure::COURSES, Structure::LESSONS, Structure::TOPICS], true)) {
+        if (! is_string($collection)) {
             return null;
         }
 
@@ -96,7 +101,7 @@ final readonly class QuizTaking
             return null;
         }
 
-        // A course owns the quiz itself; a lesson or topic through its course
+        // A course owns the quiz itself, and a lesson or topic through its course; anything else owns none
         return $collection === Structure::COURSES ? $owner : $this->access->courseFor($owner);
     }
 
@@ -130,12 +135,16 @@ final readonly class QuizTaking
      * The standing is read again inside a lock on the user and quiz, so two
      * submissions sent together cannot both take the last attempt.
      *
+     * The lock is the site's cache store's, so it holds across requests only on a
+     * store every web worker shares and that supports locks (`file` on one server,
+     * `redis`, `database`); the per-process `array` store keeps no limit between
+     * concurrent requests. A submission that cannot take the lock in five seconds
+     * is refused as {@see self::BUSY}.
+     *
      * @param  Entry  $quiz  The quiz entry.
      * @param  User  $user  The signed-in user.
      * @param  array<string, mixed>  $answers  The answers, keyed by question.
      * @return array{refusal: ?string, attempt: ?QuizAttempt, score: ?QuizScore} The refusal, or the attempt recorded and its score.
-     *
-     * @throws LockTimeoutException When another submission by the user holds the quiz for more than five seconds.
      */
     public function submit(Entry $quiz, User $user, array $answers): array
     {
@@ -144,7 +153,11 @@ final readonly class QuizTaking
 
         // Hold the user's lock on the quiz, waiting up to five seconds for a submission already in progress
         $lock = Cache::lock('aether-lms:quiz-attempt:'.sha1($userId.'|'.$quizId), 10);
-        $lock->block(5);
+        try {
+            $lock->block(5);
+        } catch (LockTimeoutException) {
+            return ['refusal' => self::BUSY, 'attempt' => null, 'score' => null];
+        }
 
         try {
             // Refuse a user who may not submit
