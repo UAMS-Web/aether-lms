@@ -95,6 +95,37 @@ It shows a signed-in user an enroll button for a `free` course, and a visitor a 
 
 To restyle the control or the explanation page, copy `resources/views/enroll.blade.php` or `not-enrolled.blade.php` to the site's `resources/views/vendor/aether-lms/`.
 
+## Progress
+
+While `features.progress` and `features.structure` are on, a learner records their progress through a course, one lesson or topic at a time. Progress is kept against the entry as written, so completing a lesson in one site completes it in every site.
+
+Put the completion control on a lesson or topic page with the `lms_complete` tag:
+
+```antlers
+{{ lms_complete }}
+```
+
+It shows a learner who may view the course a button that posts to `/!/aether-lms/complete/{entry}`, which checks the CSRF token and allows `AETHER_LMS_COMPLETIONS` (default 30) requests a minute per user. Once the entry is complete it says so. A visitor is asked to sign in, and a user who may not view the course is told to enroll. Pass `entry="<id>"` to place it elsewhere. Used as a pair, it gives its contents these values:
+
+- `completed`, `signed_in` and `can_view`.
+- `has_quiz`, `locked`, `locked_by_title` and `locked_by_url`.
+- `entry_type` (`lesson` or `topic`), `submit_url`, `login_url` and `refusal`.
+
+A lesson or topic that owns a live quiz cannot be completed by hand. It completes when the learner has passed every live quiz it owns, at each quiz's own pass mark. An attempt waiting for review counts as not passed.
+
+Show how much of a course a learner has completed with the `lms_progress` tag:
+
+```antlers
+{{ lms_progress }}%
+{{ lms_progress course="<course id>" }}{{ completed }} of {{ total }} lessons{{ /lms_progress }}
+```
+
+Alone, it renders the whole percentage of the course's lessons completed. As a pair, it gives `percent` (to two decimal places), `completed` and `total`. Without a `course` parameter it takes the course of the page it is on: a course, or a lesson or topic of one. A course's lessons are the published lessons its `lessons` field lists that name it as their course. Topics are recorded but do not count towards the course. Completing a course's last remaining lesson completes the learner's enrollment and dispatches `CourseCompleted` once. A learner on an `open` course has no enrollment, so the course is never marked complete for them.
+
+Switch on a course's `Linear progression` to open its lessons in order. A lesson then shows a locked page, with a 403 status, until the learner has completed every lesson before it. The page names the first such lesson, and a topic is locked with its lesson. Its quizzes refuse a submission and its completion control is refused until then. Staff are never locked out. A visitor, who has completed nothing, sees only the first lesson. The locked page applies in every access mode, and with `features.enrollment` off. The lessons and topics of a course with linear progression are never stored by the static cache.
+
+The two tags draw a different result for each user, so any page that renders either is sent uncacheable. To restyle the control or the locked page, copy `resources/views/complete.blade.php` or `locked.blade.php` to the site's `resources/views/vendor/aether-lms/`.
+
 ## License
 
 MIT. See [`LICENSE`](LICENSE).

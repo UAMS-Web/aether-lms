@@ -11,6 +11,7 @@ use Statamic\Entries\Entry;
 use Statamic\Facades\Entry as Entries;
 use UAMSWeb\Aether\Lms\Enrollment\CourseAccess;
 use UAMSWeb\Aether\Lms\Events\QuizPassed;
+use UAMSWeb\Aether\Lms\Progress\Progress;
 use UAMSWeb\Aether\Lms\Records\LearnerRecords;
 use UAMSWeb\Aether\Lms\Records\QuizAttempt;
 use UAMSWeb\Aether\Lms\Structure\CourseOutline;
@@ -23,7 +24,9 @@ use UAMSWeb\Aether\Lms\Structure\Structure;
  * user, staff, or anyone on an open course ({@see CourseAccess::canView()}). The
  * course is the quiz's owner when that is a course, and the owner's course when
  * it is a lesson or topic; the owner and the course must be live. Every attempt
- * counts towards the quiz's attempt limit, pending ones included.
+ * counts towards the quiz's attempt limit, pending ones included. A quiz on a
+ * lesson or topic that linear progression still locks to the user is refused
+ * until they finish the lessons before it ({@see Progress::blocker()}).
  *
  * An attempt at a quiz with a free-text question is recorded as pending review
  * and not passed, whatever its choice questions scored, so it neither counts as
@@ -53,14 +56,21 @@ final readonly class QuizTaking
     public const string BUSY = 'busy';
 
     /**
+     * Why a user may not submit: the quiz's lesson is locked until they finish an earlier one.
+     */
+    public const string LOCKED = 'locked';
+
+    /**
      * @param  CourseAccess  $access  Decides who may view a course.
      * @param  LearnerRecords  $records  Reads and records attempts.
      * @param  QuizScoring  $scoring  Scores a set of answers.
+     * @param  Progress  $progress  Says whether linear progression locks a quiz's lesson.
      */
     public function __construct(
         private CourseAccess $access,
         private LearnerRecords $records,
         private QuizScoring $scoring,
+        private Progress $progress,
     ) {}
 
     /**
@@ -79,6 +89,22 @@ final readonly class QuizTaking
     }
 
     /**
+     * The live entry a quiz names as its owner.
+     *
+     * @param  Entry  $quiz  The quiz entry.
+     * @return ?Entry The owner, as written, or null when it is missing or not live in its own collection.
+     */
+    public static function ownerOf(Entry $quiz): ?Entry
+    {
+        $id = CourseOutline::ids(CourseAccess::origin($quiz)->value('owner'))[0] ?? null;
+        $owner = $id === null ? null : Entries::find($id);
+        $owner = $owner instanceof Entry ? CourseAccess::origin($owner) : null;
+        $collection = $owner?->collectionHandle();
+
+        return is_string($collection) ? CourseOutline::live($owner, $collection) : null;
+    }
+
+    /**
      * The live course a quiz belongs to.
      *
      * @param  Entry  $quiz  The quiz entry.
@@ -86,23 +112,25 @@ final readonly class QuizTaking
      */
     public function courseOf(Entry $quiz): ?Entry
     {
-        // Find the owner, live in its own collection
-        $id = CourseOutline::ids(CourseAccess::origin($quiz)->value('owner'))[0] ?? null;
-        $owner = $id === null ? null : Entries::find($id);
-        $owner = $owner instanceof Entry ? CourseAccess::origin($owner) : null;
-
-        $collection = $owner?->collectionHandle();
-        if (! is_string($collection)) {
-            return null;
-        }
-
-        $owner = CourseOutline::live($owner, $collection);
-        if (! $owner instanceof Entry) {
-            return null;
-        }
-
         // A course owns the quiz itself, and a lesson or topic through its course; anything else owns none
-        return $collection === Structure::COURSES ? $owner : $this->access->courseFor($owner);
+        $owner = self::ownerOf($quiz);
+
+        return $owner instanceof Entry && $owner->collectionHandle() === Structure::COURSES ? $owner : ($owner instanceof Entry ? $this->access->courseFor($owner) : null);
+    }
+
+    /**
+     * Whether a quiz's lesson or topic is locked to a user by linear progression.
+     *
+     * @param  User  $user  The signed-in user.
+     * @param  Entry  $quiz  The quiz entry.
+     * @param  Entry  $course  The quiz's course.
+     * @return bool True when the user must finish an earlier lesson before the quiz's owner opens.
+     */
+    private function lockedFor(User $user, Entry $quiz, Entry $course): bool
+    {
+        $owner = self::ownerOf($quiz);
+
+        return $owner instanceof Entry && $owner->collectionHandle() !== Structure::COURSES && $this->progress->blocker($user, $owner, $course) instanceof Entry;
     }
 
     /**
@@ -122,6 +150,7 @@ final readonly class QuizTaking
         $refusal = match (true) {
             ! $user instanceof User => self::SIGN_IN,
             ! $course instanceof Entry || ! $this->access->canView($user, $course) => self::NOT_ENROLLED,
+            $this->lockedFor($user, $quiz, $course) => self::LOCKED,
             $remaining === 0 => self::LIMIT_REACHED,
             default => null,
         };

@@ -28,6 +28,13 @@ tabs:
                 - required
                 - 'in:open,free,closed'
           -
+            handle: linear_progression
+            field:
+              type: toggle
+              display: 'Linear progression'
+              instructions: 'Lock each lesson until the learner completes the lessons before it.'
+              default: false
+          -
             handle: summary
             field:
               type: textarea

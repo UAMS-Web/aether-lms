@@ -136,7 +136,7 @@ final readonly class QuizController
      * @param  Request  $request  The submission.
      * @return ?string The path and query, or null when the previous page is unknown or on another host.
      */
-    private static function backPath(Request $request): ?string
+    public static function backPath(Request $request): ?string
     {
         $previous = parse_url(url()->previous());
         if (! is_array($previous) || (isset($previous['host']) && $previous['host'] !== $request->getHost())) {
