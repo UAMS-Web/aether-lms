@@ -101,7 +101,7 @@ final readonly class Progress
      * The live quizzes a lesson or topic owns.
      *
      * @param  Entry  $entry  A lesson or topic entry.
-     * @return list<Entry> The quizzes, as written, whose owner is the entry; none when quizzes are off.
+     * @return list<Entry> The quizzes whose owner is the entry, one per quiz however many sites it is localized in; none when quizzes are off.
      */
     public function quizzes(Entry $entry): array
     {
@@ -113,15 +113,15 @@ final readonly class Progress
         $id = CourseAccess::origin($entry)->id();
         $quizzes = [];
         foreach (Entries::whereCollection(Quizzes::COLLECTION)->all() as $quiz) {
-            if ($quiz instanceof Entry && $quiz->id() === CourseAccess::origin($quiz)->id() && CourseOutline::live($quiz, Quizzes::COLLECTION) instanceof Entry) {
+            if ($quiz instanceof Entry && CourseOutline::live($quiz, Quizzes::COLLECTION) instanceof Entry) {
                 $owner = QuizTaking::ownerOf($quiz);
                 if ($owner instanceof Entry && $owner->id() === $id) {
-                    $quizzes[] = $quiz;
+                    $quizzes[QuizTaking::id($quiz)] = $quiz;
                 }
             }
         }
 
-        return $quizzes;
+        return array_values($quizzes);
     }
 
     /**
@@ -186,9 +186,15 @@ final readonly class Progress
             return null;
         }
 
-        // Find the lesson the entry is, or sits in
+        // Find the lesson the entry is, or sits in, as written
         $entry = CourseAccess::origin($entry);
-        $lessonId = $entry->collectionHandle() === Structure::TOPICS ? (CourseOutline::ids($entry->value('lesson'))[0] ?? null) : $entry->id();
+        $lesson = $entry;
+        if ($entry->collectionHandle() === Structure::TOPICS) {
+            $found = Entries::find(CourseOutline::ids($entry->value('lesson'))[0] ?? '');
+            $lesson = $found instanceof Entry ? CourseAccess::origin($found) : null;
+        }
+
+        $lessonId = $lesson?->id();
 
         // Return the first lesson before it that the user has not completed
         foreach ($this->lessons($course) as $lesson) {

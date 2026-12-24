@@ -113,9 +113,12 @@ final readonly class EnrollmentGuard
 
         // Serve an open course and its content as any other page, and any course when enrollment is off, unless linear progression locks it
         if (! $enrollment || $this->access->mode($course) === 'open') {
-            return $collection !== Structure::COURSES && Progress::isLinear($course)
-                ? self::private($this->locked($entry, $course, User::current()) ?? $next($request))
-                : $next($request);
+            // Leave a draft to Statamic, which answers it as not found, so a locked page never names it
+            if ($collection === Structure::COURSES || ! Progress::isLinear($course) || ! CourseOutline::live($entry, (string) $collection) instanceof Entry) {
+                return $next($request);
+            }
+
+            return self::private($this->locked($entry, $course, User::current()) ?? $next($request));
         }
 
         // Serve the course page to anyone, as its enroll control is drawn for each user
@@ -159,7 +162,7 @@ final readonly class EnrollmentGuard
             'course_url' => $courseUrl,
             'locked_by_title' => self::title($blocker),
             'locked_by_url' => CourseAccess::url(CourseAccess::inSite($blocker, $entry)),
-            'signed_in' => $user !== null,
+            'signed_in' => $user instanceof UserContract,
             'login_url' => EnrollmentState::loginUrl(CourseAccess::url($entry)),
         ], 403);
     }

@@ -22,8 +22,9 @@ use UAMSWeb\Aether\Lms\Quizzes\QuizController;
  * Only a user who may view the course may complete its content, and only once
  * linear progression has opened it to them. A lesson or topic that owns a live
  * quiz is refused: passing its quizzes completes it ({@see CompleteOnPassedQuiz}).
- * A refusal is flashed for the tag to explain, and the user is sent back to the
- * page they came from.
+ * The user is sent back to the page they came from, with the refusal flashed as
+ * `refusal` for a pair `{{ lms_complete }}`; the add-on's own view states the
+ * same reason from the entry itself.
  */
 final readonly class CompleteController
 {

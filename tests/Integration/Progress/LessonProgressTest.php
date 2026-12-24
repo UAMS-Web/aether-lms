@@ -171,6 +171,7 @@ it('refuses to complete a locked lesson or take its quiz, recording nothing', fu
     progressLearner();
     $complete = $this->from('/lms_lessons/three')->post('/!/aether-lms/complete/three');
     $complete->assertSessionHas(CompleteController::refusalKey('three'), CompleteController::LOCKED);
+
     $quiz = $this->from('/lms_lessons/two')->post('/!/aether-lms/quiz/quiz', ['q1' => 'Right']);
 
     // Expect both refused, and nothing recorded
@@ -252,12 +253,20 @@ it('sends a visitor to sign in and refuses a user who is not enrolled', function
 it('answers 404 when progress is off or the id names no live lesson or topic', function (string $case): void {
     // Set the case up
     $entry = match ($case) {
-        'progress off' => config()->set('aether-lms.features.progress', false) ?? 'one',
+        'progress off' => 'one',
         'a course' => 'course',
         'unknown' => 'nothing',
-        'a draft lesson' => outlineEntry(Structure::LESSONS, 'draft', ['course' => 'course'], published: false)->id(),
+        'a draft lesson' => 'draft',
         default => throw new LogicException("No case {$case}"),
     };
+    if ($case === 'progress off') {
+        config()->set('aether-lms.features.progress', false);
+    }
+
+    if ($case === 'a draft lesson') {
+        outlineEntry(Structure::LESSONS, 'draft', ['course' => 'course'], published: false);
+    }
+
     progressLearner();
 
     // Expect not found, and the tags silent
@@ -297,3 +306,179 @@ it('serves a course page in a linear course without marking it private, when the
     // Expect the course page cacheable as before
     $this->get('/lms_courses/course')->assertOk()->assertHeaderMissing('X-Statamic-Uncacheable');
 });
+
+it('answers a draft lesson of an open linear course as not found, never naming it on a locked page', function (): void {
+    // Make the course open, and save a draft lesson in it
+    $course = mustBe(Entry::class, Statamic\Facades\Entry::find('course'), 'course');
+    $course->set('access_mode', 'open');
+    $course->set('lessons', ['one', 'two', 'three', 'secret']);
+    $course->save();
+    outlineEntry(Structure::LESSONS, 'secret', ['course' => 'course'], published: false);
+
+    // Expect not found, and the title nowhere
+    $this->get('/lms_lessons/secret')->assertNotFound()->assertDontSee('secret is not open yet');
+});
+
+it('completes the course when the last lesson completes through its quiz', function (): void {
+    // Move the quiz to the last lesson, and complete the first two lessons by hand
+    $quiz = mustBe(Entry::class, Statamic\Facades\Entry::find('quiz'), 'quiz');
+    $quiz->set('owner', 'three');
+    $quiz->save();
+    progressLearner();
+    $this->post('/!/aether-lms/complete/one');
+    $this->post('/!/aether-lms/complete/two');
+    $before = Enrollment::query()->sole()->completed_at;
+
+    // Pass the last lesson's quiz
+    $this->post('/!/aether-lms/quiz/quiz', ['q1' => 'Right']);
+
+    // Expect the enrollment completed, once
+    expect($before)->toBeNull()
+        ->and(completedBy())->toBe(['one', 'three', 'two'])
+        ->and(Enrollment::query()->sole()->completed_at)->not->toBeNull();
+    Event::assertDispatchedTimes(CourseCompleted::class, 1);
+});
+
+it('counts each listed lesson of the course once, and only those naming it', function (): void {
+    // List the first lesson twice, and a lesson of another course
+    outlineEntry(Structure::COURSES, 'other', ['access_mode' => 'free', 'lessons' => ['elsewhere']]);
+    outlineEntry(Structure::LESSONS, 'elsewhere', ['course' => 'other']);
+    $course = mustBe(Entry::class, Statamic\Facades\Entry::find('course'), 'course');
+    $course->set('lessons', ['one', 'one', 'elsewhere', 'two', 'three']);
+    $course->save();
+
+    // Complete two lessons
+    progressLearner();
+    $this->post('/!/aether-lms/complete/one');
+    $this->post('/!/aether-lms/quiz/quiz', ['q1' => 'Right']);
+
+    // Expect two of three, rounded down
+    expect(renderProgressTags('{{ lms_progress course="course" }}{{ completed }} of {{ total }}{{ /lms_progress }}'))->toBe('2 of 3')
+        ->and(renderProgressTags('{{ lms_progress course="course" }}'))->toBe('66');
+});
+
+it('lets a lesson be completed by hand when its quiz is a draft, or quizzes are off', function (bool $quizzesOff): void {
+    // Make the second lesson's quiz a draft, or turn quizzes off, and finish the first lesson
+    if ($quizzesOff) {
+        config()->set('aether-lms.features.quizzes', false);
+    } else {
+        $quiz = mustBe(Entry::class, Statamic\Facades\Entry::find('quiz'), 'quiz');
+        $quiz->published(false);
+        $quiz->save();
+    }
+
+    progressLearner();
+    $this->post('/!/aether-lms/complete/one');
+
+    // Complete the second by hand
+    $this->post('/!/aether-lms/complete/two');
+
+    // Expect it recorded
+    expect(completedBy())->toBe(['one', 'two']);
+})->with(['draft quiz' => false, 'quizzes off' => true]);
+
+it('does not count a passed attempt that waits for review', function (): void {
+    // Give the second lesson a second quiz, and record a passed attempt at the first that waits for review
+    progressQuiz('second', 'two');
+    progressLearner();
+    $this->post('/!/aether-lms/complete/one');
+    app(LearnerRecords::class)->recordAttempt('learner', 'quiz', 1, 100, true, true);
+
+    // Pass the second quiz
+    $this->post('/!/aether-lms/quiz/second', ['q1' => 'Right']);
+
+    // Expect the lesson still incomplete
+    expect(completedBy())->toBe(['one']);
+});
+
+it('reads only a stored true as linear progression', function (): void {
+    // Store a string where the toggle keeps a boolean
+    $course = mustBe(Entry::class, Statamic\Facades\Entry::find('course'), 'course');
+    $course->set('linear_progression', 'yes');
+    $course->save();
+    progressLearner();
+
+    // Expect the last lesson open
+    $this->get('/lms_lessons/three')->assertOk();
+});
+
+it('never completes a course that lists no live lesson, and shows it 0% done', function (): void {
+    // A course listing nothing, with a lesson that names it
+    outlineEntry(Structure::COURSES, 'empty', ['access_mode' => 'free']);
+    outlineEntry(Structure::LESSONS, 'lone', ['course' => 'empty']);
+    app(LearnerRecords::class)->enroll('learner', 'empty');
+    $this->actingAs(enrollmentUser('learner'));
+
+    // Complete its lesson
+    $this->post('/!/aether-lms/complete/lone');
+
+    // Expect the lesson recorded, the course not complete, and 0%
+    expect(completedBy())->toBe(['lone'])
+        ->and(Enrollment::query()->where('course_id', 'empty')->sole()->completed_at)->toBeNull()
+        ->and(renderProgressTags('{{ lms_progress course="empty" }}'))->toBe('0');
+});
+
+it('answers 404 with the structure feature off', function (): void {
+    config()->set('aether-lms.features.structure', false);
+    progressLearner();
+
+    $this->post('/!/aether-lms/complete/one')->assertNotFound();
+});
+
+it('takes a quiz on the course itself in a linear course without locking it', function (): void {
+    // Move the quiz to the course
+    $quiz = mustBe(Entry::class, Statamic\Facades\Entry::find('quiz'), 'quiz');
+    $quiz->set('owner', 'course');
+    $quiz->save();
+    progressLearner();
+
+    // Submit it before finishing any lesson
+    $this->post('/!/aether-lms/quiz/quiz', ['q1' => 'Right']);
+
+    // Expect the attempt recorded, and no lesson completed
+    expect(QuizAttempt::query()->count())->toBe(1)
+        ->and(completedBy())->toBe([]);
+});
+
+it('opens a topic with its lesson when the topic names a localization of the lesson', function (): void {
+    // Point the topic at an entry that localizes the second lesson
+    $lesson = mustBe(Entry::class, Statamic\Facades\Entry::find('two'), 'lesson');
+    $localized = mustBe(Entry::class, $lesson->makeLocalization('default'), 'localization');
+    $localized->id('two-localized');
+    $localized->slug('two-localized');
+    $localized->save();
+
+    $topic = mustBe(Entry::class, Statamic\Facades\Entry::find('two-topic'), 'topic');
+    $topic->set('lesson', 'two-localized');
+    $topic->save();
+
+    // Finish the first lesson
+    progressLearner();
+    $this->post('/!/aether-lms/complete/one');
+
+    // Expect the topic open, as its lesson is
+    $this->get('/lms_topics/two-topic')->assertOk();
+});
+
+it('sends a page rendering either tag uncacheable and private, naming a topic as a topic', function (string $template, string $page): void {
+    // Draw an open course without linear progression, so nothing else marks its pages private
+    $course = mustBe(Entry::class, Statamic\Facades\Entry::find('course'), 'course');
+    $course->set('access_mode', 'open');
+    $course->set('linear_progression', false);
+    $course->save();
+
+    $entry = mustBe(Entry::class, Statamic\Facades\Entry::find($page === 'topic' ? 'two-topic' : 'one'), 'entry');
+    $entry->template($template);
+    $entry->save();
+    $this->actingAs(enrollmentUser('learner'));
+
+    // Expect the page private, and the topic's control naming a topic
+    $response = $this->get($page === 'topic' ? '/lms_topics/two-topic' : '/lms_lessons/one');
+    $response->assertOk()->assertHeader('X-Statamic-Uncacheable', 'true')->assertHeader('Cache-Control', 'no-store, private');
+    if ($template === 'lms-fixture-complete') {
+        $response->assertSee('Mark this topic complete');
+    }
+})->with([
+    'the completion control on a topic' => ['lms-fixture-complete', 'topic'],
+    'the progress tag on a lesson' => ['lms-fixture-progress', 'lesson'],
+]);

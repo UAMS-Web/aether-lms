@@ -99,6 +99,7 @@ final readonly class QuizTaking
         $id = CourseOutline::ids(CourseAccess::origin($quiz)->value('owner'))[0] ?? null;
         $owner = $id === null ? null : Entries::find($id);
         $owner = $owner instanceof Entry ? CourseAccess::origin($owner) : null;
+
         $collection = $owner?->collectionHandle();
 
         return is_string($collection) ? CourseOutline::live($owner, $collection) : null;
