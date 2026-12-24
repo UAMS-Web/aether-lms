@@ -10,9 +10,9 @@ Each switch is on by default, and a switch missing from a published copy counts 
 
 | Key | Environment variable | Effect when off |
 | --- | --- | --- |
-| `features.structure` | `AETHER_LMS_STRUCTURE` | The course, lesson, topic and quiz blueprints are not served, `aether-lms:install-collections` refuses to run, and progress stops. |
-| `features.quizzes` | `AETHER_LMS_QUIZZES` | The quiz blueprint is not served, `lms_quiz` renders nothing, and a lesson with a quiz can be completed by hand. |
-| `features.enrollment` | `AETHER_LMS_ENROLLMENT` | Every course's lessons and topics are open to anyone, `lms_enroll` renders nothing, the enroll route answers 404, and `aether-lms:enroll-groups` refuses to run. Linear progression still locks lessons. |
+| `features.structure` | `AETHER_LMS_STRUCTURE` | The course, lesson, topic and quiz blueprints are not served, `aether-lms:install-collections` refuses to run, progress stops, and so do quizzes: `lms_quiz` renders nothing and the quiz route answers 404. |
+| `features.quizzes` | `AETHER_LMS_QUIZZES` | The quiz blueprint is not served, `aether-lms:install-collections` skips `lms_quizzes`, `lms_quiz` renders nothing, the quiz route answers 404, and a lesson with a quiz can be completed by hand. |
+| `features.enrollment` | `AETHER_LMS_ENROLLMENT` | Every course's lessons and topics can be viewed by anyone, `lms_enroll` renders nothing, the enroll route answers 404, and `aether-lms:enroll-groups` refuses to run. Completing a lesson and taking a quiz in a `free` or `closed` course still need an enrollment, a group membership or staff. Linear progression still locks lessons. |
 | `features.progress` | `AETHER_LMS_PROGRESS` | `lms_complete` and `lms_progress` render nothing, the completion route answers 404, and no lesson is locked. |
 | `features.groups` | `AETHER_LMS_GROUPS` | A course's **User groups** field is ignored, and `aether-lms:enroll-groups` refuses to run. |
 | `features.certificates` | `AETHER_LMS_CERTIFICATES` | Nothing yet: certificates are planned. |

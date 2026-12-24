@@ -1,4 +1,4 @@
-The four Antlers tags that put the add-on on a page. Each draws something different for each user, so a page that renders any of them is sent with `X-Statamic-Uncacheable` and `Cache-Control: private, no-store`, and the static cache never stores it. To restyle one, copy its view from the add-on's `resources/views/` to the site's `resources/views/vendor/aether-lms/`.
+The four Antlers tags that put the add-on on a page. `lms_complete`, `lms_progress` and `lms_quiz` draw something different for each user, so a page that renders any of them is sent with `X-Statamic-Uncacheable` and `Cache-Control: private, no-store`, and the static cache never stores it. `lms_enroll` does not mark its page itself: the course's own page is kept out of the cache only when the course is `free` or `closed` (see below). To restyle `lms_enroll`, `lms_complete` or `lms_quiz`, copy its view from the add-on's `resources/views/` to the site's `resources/views/vendor/aether-lms/`.
 
 ## lms_enroll
 
@@ -8,7 +8,7 @@ The enroll control, for a course page. A signed-in user sees an enroll button on
 {{ lms_enroll }}
 ```
 
-As a pair it gives: `access_mode`, `signed_in`, `enrolled`, `can_enroll`, `enroll_url`, `login_url`, `course_title` and `course_url`. View: `enroll.blade.php`.
+As a pair it gives: `access_mode`, `signed_in`, `enrolled`, `can_enroll`, `enroll_url`, `login_url`, `course_id`, `course_title` and `course_url`. View: `enroll.blade.php`.
 
 On any page other than the course's own, such as a course catalog, wrap it in `{{ nocache }}...{{ /nocache }}`.
 
@@ -30,7 +30,7 @@ The completion control, for a lesson or topic page. It takes the page's entry, o
 | `locked`, `locked_by_title`, `locked_by_url` | Linear progression locks the entry, and the lesson to finish first. |
 | `entry_type` | `lesson` or `topic`. |
 | `submit_url`, `login_url` | Where the button posts, and where to sign in. |
-| `refusal` | Why the last request to complete it was refused, if it was. |
+| `refusal` | `locked` or `has-quiz` when the last request to complete it was refused for that reason. |
 
 View: `complete.blade.php`.
 

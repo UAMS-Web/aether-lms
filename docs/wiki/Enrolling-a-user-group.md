@@ -17,9 +17,9 @@ A group enrolls its members in a `free` or `closed` course. An `open` course nee
 
 ## When someone leaves
 
-Removing a member from the group, removing the group from the course, or deleting the group ends that member's access to a `closed` course. Their enrollment, completed lessons and quiz attempts are kept, and adding them back opens the course again on the same enrollment.
+Removing a member from the group, removing the group from the course, or deleting the group ends that member's access to the course, whether it is `free` or `closed`. Their enrollment, completed lessons and quiz attempts are kept, and adding them back opens the course again on the same enrollment.
 
-A member who enrolled themselves in a `free` course before or after joining keeps that enrollment when they leave the group.
+A member who enrolled themselves in a `free` course before joining the group keeps that enrollment when they leave it. The enroll control shows a group member as already enrolled, so it offers no button to enroll after joining.
 
 **Note:** the `groups` feature switch turns all of this off. The field is then ignored, and the command refuses to run.
 
