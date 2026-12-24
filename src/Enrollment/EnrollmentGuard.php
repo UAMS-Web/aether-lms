@@ -40,6 +40,12 @@ final readonly class EnrollmentGuard
     public const string UNCACHEABLE = 'X-Statamic-Uncacheable';
 
     /**
+     * The request attribute a tag sets when it draws a page for one user, so the
+     * response is kept out of every cache whatever page it is on.
+     */
+    public const string PER_USER = 'aether-lms.per-user';
+
+    /**
      * @param  CourseAccess  $access  Decides who may view a course.
      * @param  EnrollmentState  $state  Builds the explanation page's values.
      */
@@ -49,7 +55,8 @@ final readonly class EnrollmentGuard
     ) {}
 
     /**
-     * Let the request through, or answer with the explanation page.
+     * Let the request through, or answer with the explanation page, and mark
+     * uncacheable any page a tag drew for one user ({@see self::PER_USER}).
      *
      * @param  Request  $request  The front-end request.
      * @param  Closure(Request): Response  $next  The rest of the stack.
@@ -58,6 +65,23 @@ final readonly class EnrollmentGuard
      * @throws NotFoundHttpException When the lesson or topic belongs to no live course.
      */
     public function handle(Request $request, Closure $next): Response
+    {
+        // Keep a page a tag drew for one user out of every cache, whichever path served it
+        $response = $this->guard($request, $next);
+
+        return $request->attributes->get(self::PER_USER) === true ? self::private($response) : $response;
+    }
+
+    /**
+     * Serve or refuse a course, lesson or topic, and pass every other page through.
+     *
+     * @param  Request  $request  The front-end request.
+     * @param  Closure(Request): Response  $next  The rest of the pipeline.
+     * @return Response The page, or the explanation page.
+     *
+     * @throws NotFoundHttpException When a lesson or topic has no live course, or a non-staff user asks for a draft one.
+     */
+    private function guard(Request $request, Closure $next): Response
     {
         // Leave everything but a course, lesson or topic alone, and everything when the feature is off
         $entry = Features::enabled(Features::ENROLLMENT) ? CourseAccess::entryOf(Data::findByRequestUrl($request->url())) : null;

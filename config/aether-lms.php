@@ -91,4 +91,18 @@ return [
         'attempts_per_minute' => (int) env('AETHER_LMS_ENROLL_ATTEMPTS', 10),
     ],
 
+    /*
+    |--------------------------------------------------------------------------
+    | Quizzes
+    |--------------------------------------------------------------------------
+    |
+    | submissions_per_minute  How many quiz submissions one user may make in a
+    |                         minute, across every quiz.
+    |
+    */
+
+    'quizzes' => [
+        'submissions_per_minute' => (int) env('AETHER_LMS_QUIZ_SUBMISSIONS', 10),
+    ],
+
 ];

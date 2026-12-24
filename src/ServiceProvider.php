@@ -17,9 +17,11 @@ use UAMSWeb\Aether\Lms\Enrollment\CourseAccess;
 use UAMSWeb\Aether\Lms\Enrollment\EnrollController;
 use UAMSWeb\Aether\Lms\Enrollment\EnrollmentGuard;
 use UAMSWeb\Aether\Lms\Enrollment\ForgetCachedCourseContent;
+use UAMSWeb\Aether\Lms\Quizzes\QuizController;
 use UAMSWeb\Aether\Lms\Quizzes\Quizzes;
 use UAMSWeb\Aether\Lms\Structure\Structure;
 use UAMSWeb\Aether\Lms\Tags\LmsEnroll;
+use UAMSWeb\Aether\Lms\Tags\LmsQuiz;
 
 /**
  * Service provider for the add-on.
@@ -68,6 +70,7 @@ class ServiceProvider extends AddonServiceProvider
      */
     protected $tags = [
         LmsEnroll::class,
+        LmsQuiz::class,
     ];
 
     /**
@@ -119,6 +122,15 @@ class ServiceProvider extends AddonServiceProvider
         // Limit enroll requests per signed-in user, or per address for a visitor
         RateLimiter::for(EnrollController::RATE_LIMITER, function (Request $request): Limit {
             $attempts = config('aether-lms.enrollment.attempts_per_minute');
+            $user = User::current();
+
+            return Limit::perMinute(is_int($attempts) && $attempts > 0 ? $attempts : 10)
+                ->by($user !== null ? 'user:'.CourseAccess::userId($user) : 'ip:'.$request->ip());
+        });
+
+        // Limit quiz submissions the same way, from the quizzes setting
+        RateLimiter::for(QuizController::RATE_LIMITER, function (Request $request): Limit {
+            $attempts = config('aether-lms.quizzes.submissions_per_minute');
             $user = User::current();
 
             return Limit::perMinute(is_int($attempts) && $attempts > 0 ? $attempts : 10)

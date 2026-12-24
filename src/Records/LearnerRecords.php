@@ -112,9 +112,10 @@ final class LearnerRecords
      * @param  float  $percentage  The percentage score.
      * @param  bool  $passed  Whether the attempt met the pass threshold.
      * @param  bool  $pendingReview  Whether an answer waits for a person to grade it.
+     * @param  ?array<string, mixed>  $answers  What the learner submitted, keyed by question, or null to keep none.
      * @return QuizAttempt The attempt.
      */
-    public function recordAttempt(string $userId, string $quizId, float $score, float $percentage, bool $passed, bool $pendingReview): QuizAttempt
+    public function recordAttempt(string $userId, string $quizId, float $score, float $percentage, bool $passed, bool $pendingReview, ?array $answers = null): QuizAttempt
     {
         // Write the attempt
         $attempt = new QuizAttempt;
@@ -124,6 +125,7 @@ final class LearnerRecords
         $attempt->percentage = round($percentage, 2);
         $attempt->passed = $passed;
         $attempt->pending_review = $pendingReview;
+        $attempt->answers = $answers;
         $attempt->submitted_at = Date::now()->toImmutable();
         $attempt->save();
 
