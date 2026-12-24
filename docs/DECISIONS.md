@@ -75,3 +75,13 @@ Oldest first, one entry per closed decision, so **a new entry is appended to the
 **Rejected.** Building it inside a host site: a second site could not reuse it.
 
 **Companion.** `UAMS-Web/aether-lms#18`.
+
+## 2026-12-23: Quiz scoring comes from aether-form-settings, and learner state lives in database tables (#4)
+
+**Decision.** The add-on requires `uams-web/aether-form-settings` and scores quizzes with its `QuizScorer` (`src/Scoring/QuizScorer.php` at `v0.7.1`), which already scores weighted and unweighted answers and applies a pass threshold. Enrollment, lesson completion and quiz attempts are stored in database tables (#7), not in Statamic entries. `config/aether-lms.php` carries one switch per feature, each on by default.
+
+**Why.** The scorer covers what the LearnDash quizzes being replaced need, including an 80% pass threshold (#18), so writing a second one would duplicate it. Learner state is a row per user per course, lesson or attempt, written on every completion and read in aggregate for reporting, which a table serves and flat-file entries do not.
+
+**Rejected.** A scorer of this add-on's own: a second implementation of the same rules. Learner state as Statamic entries or user data: one file per record, with no indexed query across learners for reporting.
+
+**Companion.** `UAMS-Web/aether-lms#6`, `UAMS-Web/aether-lms#7`.
