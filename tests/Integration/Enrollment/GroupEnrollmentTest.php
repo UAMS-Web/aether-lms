@@ -191,7 +191,7 @@ it('fills in one course when asked', function (): void {
 
     mustBe(PendingCommand::class, $this->artisan('aether-lms:enroll-groups', ['--course' => 'closed']), 'the command')
         ->expectsOutput('closed: 1 written.')
-        ->expectsOutput('Wrote 1 enrollments.')
+        ->expectsOutput('Wrote 1 enrollment.')
         ->assertSuccessful();
     expect(groupRows())->toBe(['ann:closed:group']);
 });

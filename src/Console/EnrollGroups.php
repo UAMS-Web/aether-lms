@@ -7,6 +7,7 @@ namespace UAMSWeb\Aether\Lms\Console;
 use Illuminate\Console\Attributes\Description;
 use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
+use Illuminate\Support\Str;
 use Statamic\Contracts\Auth\User;
 use Statamic\Contracts\Auth\UserGroup as UserGroupContract;
 use Statamic\Entries\Entry;
@@ -95,7 +96,7 @@ final class EnrollGroups extends Command
             $total += $written;
         }
 
-        $this->info("Wrote {$total} enrollments.");
+        $this->info("Wrote {$total} ".Str::plural('enrollment', $total).'.');
 
         return self::SUCCESS;
     }
