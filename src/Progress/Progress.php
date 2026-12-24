@@ -13,6 +13,7 @@ use UAMSWeb\Aether\Lms\Enrollment\CourseAccess;
 use UAMSWeb\Aether\Lms\Features;
 use UAMSWeb\Aether\Lms\Quizzes\QuizTaking;
 use UAMSWeb\Aether\Lms\Quizzes\Quizzes;
+use UAMSWeb\Aether\Lms\Records\Enrollment;
 use UAMSWeb\Aether\Lms\Records\LearnerRecords;
 use UAMSWeb\Aether\Lms\Structure\CourseOutline;
 use UAMSWeb\Aether\Lms\Structure\Structure;
@@ -231,6 +232,49 @@ final readonly class Progress
         $this->records->completeLesson($userId, CourseAccess::entryId(CourseAccess::origin($entry)));
 
         // Complete the course when it has lessons and none remains
+        $this->completeCourseIfDone($userId, $course);
+    }
+
+    /**
+     * Complete a user's open enrollment in a course whose live lessons they
+     * have already completed.
+     *
+     * A course can lose its last unfinished lesson after the learner finished
+     * the rest, when an editor unpublishes it or takes it off the course's list.
+     * Nothing the learner does then completes a lesson, so the guard and the
+     * progress tag call this when the learner next opens the course, one of its
+     * lessons or topics, or a page showing their progress. It reads the
+     * enrollment first and stops there unless it is open, so a visit costs one
+     * query for a learner with nothing to settle.
+     *
+     * @param  ?User  $user  The signed-in user, or null for a visitor, who has nothing to settle.
+     * @param  Entry  $course  A course entry.
+     */
+    public function settle(?User $user, Entry $course): void
+    {
+        // Leave a visitor alone, and everyone when progress is off
+        if (! $user instanceof User || ! self::enabled()) {
+            return;
+        }
+
+        // Look only at an enrollment still open
+        $userId = CourseAccess::userId($user);
+        $enrollment = $this->records->enrollment($userId, CourseAccess::entryId(CourseAccess::origin($course)));
+        if (! $enrollment instanceof Enrollment || $enrollment->completed_at !== null) {
+            return;
+        }
+
+        $this->completeCourseIfDone($userId, $course);
+    }
+
+    /**
+     * Complete a user's enrollment in a course once it has lessons and the user has completed every one.
+     *
+     * @param  string  $userId  The user id.
+     * @param  Entry  $course  A course entry.
+     */
+    private function completeCourseIfDone(string $userId, Entry $course): void
+    {
         $counts = $this->counts($userId, $course);
         if ($counts['total'] > 0 && $counts['completed'] === $counts['total']) {
             $this->records->completeCourse($userId, CourseAccess::entryId(CourseAccess::origin($course)));

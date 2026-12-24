@@ -491,3 +491,66 @@ it('marks a lesson complete on a site that never created the quiz collection', f
     $this->from('/lms_lessons/one')->post('/!/aether-lms/complete/one')->assertRedirect('/lms_lessons/one');
     expect(completedBy('learner'))->toBe(['one']);
 });
+
+it('completes the enrollment once on the next visit after the last unfinished lesson leaves the course', function (string $change, string $visit): void {
+    // Finish the first two lessons, leaving the third, and expect a visit to complete nothing yet
+    progressLearner();
+    $this->post('/!/aether-lms/complete/one');
+    $this->post('/!/aether-lms/quiz/quiz', ['q1' => 'Right']);
+    $this->get('/lms_courses/course')->assertOk();
+    expect(Enrollment::query()->sole()->completed_at)->toBeNull();
+
+    // Unpublish the third lesson, or take it off the course's list
+    match ($change) {
+        'unpublished' => outlineEntry(Structure::LESSONS, 'three', ['course' => 'course'], published: false),
+        default => outlineEntry(Structure::COURSES, 'course', ['access_mode' => 'free', 'linear_progression' => true, 'lessons' => ['one', 'two']]),
+    };
+
+    // Visit twice, through the course page, a lesson page or the progress tag
+    for ($i = 0; $i < 2; $i++) {
+        match ($visit) {
+            'course' => $this->get('/lms_courses/course')->assertOk(),
+            'lesson' => $this->get('/lms_lessons/one')->assertOk(),
+            default => expect(renderProgressTags('{{ lms_progress course="course" }}'))->toBe('100'),
+        };
+    }
+
+    // Expect the enrollment completed and announced once, with no further lesson completed
+    expect(Enrollment::query()->sole()->completed_at)->not->toBeNull()
+        ->and(completedBy())->toBe(['one', 'two']);
+    Event::assertDispatchedTimes(CourseCompleted::class, 1);
+})->with(['unpublished', 'removed'])->with(['course', 'lesson', 'tag']);
+
+it('settles nothing for a visitor, a user with no enrollment, or a course left with no live lesson', function (): void {
+    // A user who completed every lesson without enrolling, and a course whose lessons are all gone
+    $this->actingAs(enrollmentUser('stranger'));
+    app(LearnerRecords::class)->completeLesson('stranger', 'one');
+    app(LearnerRecords::class)->enroll('learner', 'course');
+    outlineEntry(Structure::COURSES, 'course', ['access_mode' => 'free', 'linear_progression' => true, 'lessons' => []]);
+
+    // Visit as the stranger, as a visitor, and render the learner's progress
+    $this->get('/lms_courses/course')->assertOk();
+    auth()->logout();
+    $this->get('/lms_courses/course')->assertOk();
+    $this->actingAs(enrollmentUser('learner'));
+    expect(renderProgressTags('{{ lms_progress course="course" }}'))->toBe('0');
+
+    // Expect no enrollment written for the stranger, and the learner's left open
+    expect(Enrollment::query()->pluck('user_id')->all())->toBe(['learner'])
+        ->and(Enrollment::query()->sole()->completed_at)->toBeNull();
+    Event::assertNotDispatched(CourseCompleted::class);
+});
+
+it('leaves the enrollment open on a visit while progress is off', function (): void {
+    // Finish the first two lessons, then take the third off the course's list and switch progress off
+    progressLearner();
+    $this->post('/!/aether-lms/complete/one');
+    $this->post('/!/aether-lms/quiz/quiz', ['q1' => 'Right']);
+    outlineEntry(Structure::COURSES, 'course', ['access_mode' => 'free', 'linear_progression' => true, 'lessons' => ['one', 'two']]);
+    config()->set('aether-lms.features.progress', false);
+
+    // Expect the course page to complete nothing
+    $this->get('/lms_courses/course')->assertOk();
+    expect(Enrollment::query()->sole()->completed_at)->toBeNull();
+    Event::assertNotDispatched(CourseCompleted::class);
+});

@@ -33,6 +33,10 @@ use UAMSWeb\Aether\Lms\Structure\Structure;
  * A member of one of the course's user groups who opens one of its lessons or
  * topics has their enrollment recorded then, once ({@see CourseAccess::recordGroupEnrollment()}).
  *
+ * A signed-in user who opens the course or its content has an open enrollment
+ * completed when its live lessons are all already complete
+ * ({@see Progress::settle()}), as when an editor removes the last one left.
+ *
  * In a course with linear progression it also shows the locked page in place of
  * a lesson or topic the user has not reached, naming the lesson to finish first
  * ({@see Progress::blocker()}), and marks the course's lessons and topics
@@ -127,6 +131,8 @@ final readonly class EnrollmentGuard
         // Serve the course page to anyone, as its enroll control is drawn for each user
         $user = User::current();
         if ($collection === Structure::COURSES) {
+            $this->progress->settle($user, $course);
+
             return self::private($next($request));
         }
 
@@ -143,6 +149,9 @@ final readonly class EnrollmentGuard
 
         // Record a group member's enrollment the first time they open the course's content
         $this->access->recordGroupEnrollment($user, $course);
+
+        // Complete an enrollment whose remaining lessons the learner has already finished
+        $this->progress->settle($user, $course);
 
         // Show the content to staff and enrolled users once linear progression opens it
         return self::private($this->locked($entry, $course, $user) ?? $next($request));
