@@ -32,9 +32,15 @@ The collections themselves live in the site's content, so create them once:
 php artisan aether-lms:install-collections
 ```
 
-The command creates only the collections that are missing and leaves an existing one as it is, so it is safe to run again. With `features.structure` off it creates nothing and the blueprints are not served.
+The command also creates `lms_quizzes` (see [Quizzes](#quizzes)) while `features.quizzes` is on. It creates only the collections that are missing and leaves an existing one as it is, so it is safe to run again. With `features.structure` off it creates nothing and the blueprints are not served.
 
 Statamic 6.43 and 6.44 cannot read a collection blueprint served from an add-on, so a site on either release applies `statamic-blueprint-namespace-slash.patch` from [`uams-web/patches-statamic-cms`](https://github.com/UAMS-Web/patches-statamic-cms). Statamic 6.45.0 carries the fix.
+
+## Quizzes
+
+The add-on serves the blueprint of a fourth collection, `lms_quizzes`, while both `features.structure` and `features.quizzes` are on. A quiz belongs to one course, lesson or topic (required), has a pass mark as a percentage (required), an optional attempt limit, optional letter grades and its questions. A choice question is answered with one answer (radio buttons or a drop-down list) or several (checkboxes), optionally with weighted answers, and must mark exactly one correct answer, or at least one for checkboxes. A free-text question is answered in words.
+
+`UAMSWeb\Aether\Lms\Quizzes\QuizScoring::score($quiz, $answers)` scores a set of answers with [`uams-web/aether-form-settings`](https://github.com/UAMS-Web/aether-form-settings)' quiz scorer, so a choice question earns what the same question on a quiz form earns. It returns the points, the percentage, the letter grade and whether the pass mark was met. Answers are keyed by each question's row id, and a choice answer is an answer's label, or a list of labels for checkboxes. Free-text questions are left out of the score, and a quiz that has one reports `pending` from `status()` rather than failed until a person reviews it. Recording attempts and the page a learner takes a quiz on are not part of this release.
 
 ## Learner records
 

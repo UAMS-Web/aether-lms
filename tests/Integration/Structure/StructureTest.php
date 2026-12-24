@@ -14,6 +14,7 @@ use Statamic\Fields\Field;
 use Statamic\Fields\Fields;
 use Statamic\Fields\Validator;
 use UAMSWeb\Aether\Lms\Features;
+use UAMSWeb\Aether\Lms\Quizzes\Quizzes;
 use UAMSWeb\Aether\Lms\Structure\Structure;
 
 /**
@@ -229,24 +230,37 @@ it('serves each collection namespace when the structure feature is on', function
         ]);
 });
 
-it('creates the three collections, and leaves them alone on a second run', function (): void {
+it('creates the four collections, and leaves them alone on a second run', function (): void {
     // Run the command on an empty content directory, then again
     mustBe(PendingCommand::class, $this->artisan('aether-lms:install-collections'), 'install command')
         ->expectsOutput('Created: lms_courses')
         ->expectsOutput('Created: lms_lessons')
         ->expectsOutput('Created: lms_topics')
+        ->expectsOutput('Created: lms_quizzes')
         ->assertExitCode(0);
     mustBe(PendingCommand::class, $this->artisan('aether-lms:install-collections'), 'install command')
         ->expectsOutput('Exists: lms_courses')
         ->expectsOutput('Exists: lms_lessons')
         ->expectsOutput('Exists: lms_topics')
+        ->expectsOutput('Exists: lms_quizzes')
         ->assertExitCode(0);
 
     // Expect each collection saved with its title
-    foreach (Structure::COLLECTIONS as $handle => $title) {
+    foreach (Structure::COLLECTIONS + [Quizzes::COLLECTION => Quizzes::TITLE] as $handle => $title) {
         expect(Collection::findByHandle($handle)?->title())->toBe($title, $handle)
             ->and(File::exists($this->contentDirectory."/collections/{$handle}.yaml"))->toBeTrue($handle);
     }
+});
+
+it('leaves out the quiz collection when the quizzes feature is off', function (): void {
+    // Switch quizzes off
+    config()->set('aether-lms.features.'.Features::QUIZZES, false);
+
+    // Run the command
+    mustBe(PendingCommand::class, $this->artisan('aether-lms:install-collections'), 'install command')->assertExitCode(0);
+
+    // Expect the three structure collections only
+    expect(Collection::handles()->sort()->values()->all())->toBe(['lms_courses', 'lms_lessons', 'lms_topics']);
 });
 
 it('keeps an existing collection as the site configured it', function (): void {
