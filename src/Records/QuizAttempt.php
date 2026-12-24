@@ -17,8 +17,8 @@ use Illuminate\Database\Eloquent\Model;
  * @property int $id The row id.
  * @property string $user_id The Statamic user id.
  * @property string $quiz_id The quiz entry id.
- * @property float $score The points earned.
- * @property float $percentage The unrounded percentage the pass threshold is compared against.
+ * @property float $score The points earned, to two decimal places.
+ * @property float $percentage The percentage score, to two decimal places.
  * @property bool $passed Whether the attempt met the pass threshold.
  * @property bool $pending_review Whether an answer waits for a person to grade it.
  * @property CarbonImmutable $submitted_at When the learner submitted it.

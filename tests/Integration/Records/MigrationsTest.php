@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
 /**
@@ -29,7 +30,7 @@ function recordColumns(string $table): array
 }
 
 /**
- * The unique indexes of a table, each as its sorted column list.
+ * The unique indexes of a table, each as its columns in index order.
  *
  * @param  string  $table  The table name.
  * @return list<list<string>> Its unique indexes, the primary key left out.
@@ -45,6 +46,12 @@ function recordUniqueIndexes(string $table): array
 
     return $unique;
 }
+
+it('runs on the database the environment names', function (): void {
+    // Expect the driver the CI job set, or SQLite when none is set, so a job cannot pass on the wrong database
+    $named = getenv('DB_CONNECTION');
+    expect(DB::connection()->getDriverName())->toBe(is_string($named) && $named !== '' ? $named : 'sqlite');
+});
 
 it('creates the three tables with their columns', function (): void {
     // Expect each table, as the migrations ran it for this test

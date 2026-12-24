@@ -5,6 +5,7 @@ declare(strict_types=1);
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
+use UAMSWeb\Aether\Lms\Records\LearnerIds;
 
 /**
  * Creates `lms_enrollments`: one row per learner per course, holding when the
@@ -23,10 +24,10 @@ return new class extends Migration
     {
         Schema::create('lms_enrollments', function (Blueprint $table): void {
             $table->id();
-            $table->string('user_id', 191);
-            $table->string('course_id', 191);
-            $table->timestamp('enrolled_at');
-            $table->timestamp('completed_at')->nullable();
+            $table->string('user_id', 191)->collation(LearnerIds::collation());
+            $table->string('course_id', 191)->collation(LearnerIds::collation());
+            $table->dateTime('enrolled_at');
+            $table->dateTime('completed_at')->nullable();
 
             // One enrollment per learner per course, and a learner's enrollments read by date
             $table->unique(['user_id', 'course_id']);

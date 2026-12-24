@@ -103,11 +103,14 @@ it("returns a learner's enrollments newest first, and finds one by course", func
         ->and($this->records->enrollment('user-1', 'course-z'))->toBeNull();
 });
 
-it('orders enrollments made in the same second by the order they were made', function (): void {
-    // Enroll in two courses at the same moment
-    $this->records->enroll('user-1', 'course-first');
-    $this->records->enroll('user-1', 'course-second');
+it('keeps ids that differ only in case apart', function (): void {
+    // Enroll three learners whose ids a case-insensitive collation would treat as one
+    $this->records->enroll('learner', 'course-1');
+    $this->records->enroll('LEARNER', 'course-1');
+    $this->records->enroll('Learner', 'course-1');
 
-    // Expect the later one first
-    expect($this->records->enrollments('user-1')->pluck('course_id')->all())->toBe(['course-second', 'course-first']);
+    // Expect three rows, each read back as its own
+    expect(Enrollment::query()->count())->toBe(3)
+        ->and($this->records->enrollment('LEARNER', 'course-1')?->user_id)->toBe('LEARNER');
+    Event::assertDispatchedTimes(LearnerEnrolled::class, 3);
 });

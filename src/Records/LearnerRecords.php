@@ -17,8 +17,12 @@ use UAMSWeb\Aether\Lms\Events\QuizPassed;
  *
  * Enrolling and completing are idempotent: the row is written with an insert that
  * a unique constraint turns into a no-op when it already exists, and the event
- * fires only when a row was written. Two concurrent calls therefore leave one row
- * and fire one event.
+ * fires only when a row was written. Two requests making the same call at once
+ * therefore leave one row and fire one event, provided neither call runs inside a
+ * transaction that already read the row.
+ *
+ * Ids compare case-sensitively on every supported database
+ * ({@see LearnerIds::collation()}).
  */
 final class LearnerRecords
 {
@@ -98,12 +102,14 @@ final class LearnerRecords
     }
 
     /**
-     * Record a quiz attempt. Every attempt is kept.
+     * Record a quiz attempt. Every attempt is kept, its score and percentage
+     * rounded to the two decimal places the table stores, so the attempt returned
+     * and announced is the one a later read finds.
      *
      * @param  string  $userId  The Statamic user id.
      * @param  string  $quizId  The quiz entry id.
      * @param  float  $score  The points earned.
-     * @param  float  $percentage  The unrounded percentage the pass threshold is compared against.
+     * @param  float  $percentage  The percentage score.
      * @param  bool  $passed  Whether the attempt met the pass threshold.
      * @param  bool  $pendingReview  Whether an answer waits for a person to grade it.
      * @return QuizAttempt The attempt.
@@ -114,8 +120,8 @@ final class LearnerRecords
         $attempt = new QuizAttempt;
         $attempt->user_id = $userId;
         $attempt->quiz_id = $quizId;
-        $attempt->score = $score;
-        $attempt->percentage = $percentage;
+        $attempt->score = round($score, 2);
+        $attempt->percentage = round($percentage, 2);
         $attempt->passed = $passed;
         $attempt->pending_review = $pendingReview;
         $attempt->submitted_at = Date::now()->toImmutable();
@@ -161,6 +167,7 @@ final class LearnerRecords
      */
     public function enrollments(string $userId): Collection
     {
+        // The id breaks a tie within one second, for a database whose plan does not already return ties in that order
         return Enrollment::query()->where('user_id', $userId)->orderByDesc('enrolled_at')->orderByDesc('id')->get();
     }
 
