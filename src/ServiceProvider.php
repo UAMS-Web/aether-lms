@@ -8,6 +8,7 @@ use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Console\Command;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\RateLimiter;
+use Statamic\Events\EntryDeleted;
 use Statamic\Events\EntrySaved;
 use Statamic\Facades\User;
 use Statamic\Providers\AddonServiceProvider;
@@ -21,6 +22,7 @@ use UAMSWeb\Aether\Lms\Enrollment\ForgetCachedCourseContent;
 use UAMSWeb\Aether\Lms\Events\QuizPassed;
 use UAMSWeb\Aether\Lms\Progress\CompleteController;
 use UAMSWeb\Aether\Lms\Progress\CompleteOnPassedQuiz;
+use UAMSWeb\Aether\Lms\Progress\ProgressMemo;
 use UAMSWeb\Aether\Lms\Quizzes\QuizController;
 use UAMSWeb\Aether\Lms\Quizzes\Quizzes;
 use UAMSWeb\Aether\Lms\Structure\Structure;
@@ -92,6 +94,15 @@ class ServiceProvider extends AddonServiceProvider
     ];
 
     /**
+     * The container singletons: the memo of what progress this request has worked out, so every tag shares it.
+     *
+     * @var array<class-string, class-string>
+     */
+    public $singletons = [
+        ProgressMemo::class => ProgressMemo::class,
+    ];
+
+    /**
      * The event listeners.
      *
      * @var array<class-string, list<class-string>>
@@ -99,6 +110,10 @@ class ServiceProvider extends AddonServiceProvider
     protected $listen = [
         EntrySaved::class => [
             ForgetCachedCourseContent::class,
+            ProgressMemo::class,
+        ],
+        EntryDeleted::class => [
+            ProgressMemo::class,
         ],
         QuizPassed::class => [
             CompleteOnPassedQuiz::class,

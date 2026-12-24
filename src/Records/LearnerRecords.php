@@ -10,6 +10,7 @@ use UAMSWeb\Aether\Lms\Events\CourseCompleted;
 use UAMSWeb\Aether\Lms\Events\LearnerEnrolled;
 use UAMSWeb\Aether\Lms\Events\LessonCompleted;
 use UAMSWeb\Aether\Lms\Events\QuizPassed;
+use UAMSWeb\Aether\Lms\Progress\ProgressMemo;
 
 /**
  * The one place that reads and writes a learner's enrollments, completed lessons
@@ -150,6 +151,9 @@ final class LearnerRecords
             'entry_id' => $entryId,
             'completed_at' => Date::now(),
         ]);
+
+        // Forget the completions this request has read for the learner
+        app(ProgressMemo::class)->forgetCompletions($userId);
 
         // Read the row back, and announce it only when this call wrote it
         $completion = Completion::query()->where('user_id', $userId)->where('entry_id', $entryId)->sole();
