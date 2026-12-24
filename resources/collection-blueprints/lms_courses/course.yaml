@@ -28,6 +28,12 @@ tabs:
                 - required
                 - 'in:open,free,closed'
           -
+            handle: groups
+            field:
+              type: user_groups
+              display: 'User groups'
+              instructions: 'Every member of these groups is enrolled, including members added later. Removing a member ends their access and keeps their progress.'
+          -
             handle: linear_progression
             field:
               type: toggle

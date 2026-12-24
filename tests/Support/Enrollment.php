@@ -3,9 +3,15 @@
 declare(strict_types=1);
 
 use Statamic\Auth\File\User;
+use Statamic\Auth\File\UserGroupRepository as FileUserGroups;
+use Statamic\Contracts\Auth\UserGroup as UserGroupContract;
+use Statamic\Contracts\Auth\UserGroupRepository;
 use Statamic\Entries\Collection as StatamicCollection;
 use Statamic\Entries\Entry;
 use Statamic\Facades\Collection;
+use Statamic\Facades\Stache;
+use Statamic\Facades\UserGroup;
+use Statamic\Stache\Stores\Store;
 use UAMSWeb\Aether\Lms\Structure\Structure;
 
 /**
@@ -67,6 +73,47 @@ function enrollmentUser(string $id, bool $super = false): User
     if ($super) {
         $user->makeSuper();
     }
+
+    return $user;
+}
+
+/**
+ * Keep a test's user groups and users in its own content directory, and create
+ * the groups named.
+ *
+ * Statamic keeps groups in one file and users in one directory, shared by every
+ * parallel worker, so a test that saves either points both at its own directory.
+ *
+ * @param  string  $directory  The test's content directory, from {@see enrollmentContent()}.
+ * @param  string  ...$handles  The groups to create.
+ */
+function enrollmentGroups(string $directory, string ...$handles): void
+{
+    // Point the group file and the users store at the test's directory
+    mustBe(FileUserGroups::class, app(UserGroupRepository::class), 'the user group repository')->path("{$directory}/groups.yaml");
+    mustBe(Store::class, Stache::store('users'), 'the users store')->directory("{$directory}/users");
+
+    // Create each group
+    foreach ($handles as $handle) {
+        $group = mustBe(UserGroupContract::class, UserGroup::make(), 'a new group');
+        $group->handle($handle);
+        $group->title($handle);
+        $group->save();
+    }
+}
+
+/**
+ * A front-end user saved in the given groups, so a group's member query finds them.
+ *
+ * @param  string  $id  The user id.
+ * @param  string  ...$groups  The groups the user belongs to.
+ * @return User The user.
+ */
+function groupMember(string $id, string ...$groups): User
+{
+    $user = enrollmentUser($id);
+    $user->groups($groups);
+    $user->save();
 
     return $user;
 }

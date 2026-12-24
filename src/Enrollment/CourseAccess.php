@@ -8,6 +8,7 @@ use Statamic\Contracts\Auth\User;
 use Statamic\Entries\Entry;
 use Statamic\Facades\Entry as Entries;
 use Statamic\Structures\Page;
+use UAMSWeb\Aether\Lms\Features;
 use UAMSWeb\Aether\Lms\Records\Enrollment;
 use UAMSWeb\Aether\Lms\Records\LearnerRecords;
 use UAMSWeb\Aether\Lms\Structure\CourseOutline;
@@ -23,6 +24,11 @@ use UAMSWeb\Aether\Lms\Structure\Structure;
  *
  * Staff (a super user, or a user who may view course entries in the Control
  * Panel) view the content of every course without enrolling.
+ *
+ * A member of one of a course's user groups is enrolled while they stay a
+ * member, with no stored row until they first open a lesson. A row written that
+ * way lets them in only while they stay a member; a row they wrote by enrolling
+ * themselves lets them in for good.
  */
 final readonly class CourseAccess
 {
@@ -145,11 +151,53 @@ final readonly class CourseAccess
      *
      * @param  ?User  $user  The signed-in user, or null for a visitor.
      * @param  Entry  $course  A course entry.
-     * @return bool True when an enrollment is recorded.
+     * @return bool True when the user enrolled themselves, or belongs to one of the course's user groups.
      */
     public function isEnrolled(?User $user, Entry $course): bool
     {
-        return $user instanceof User && $this->records->enrollment(self::userId($user), self::entryId(self::origin($course))) instanceof Enrollment;
+        if (! $user instanceof User) {
+            return false;
+        }
+
+        // A row of the user's own lets them in, and one written through a group only while they belong to it
+        $enrollment = $this->records->enrollment(self::userId($user), self::entryId(self::origin($course)));
+
+        return ($enrollment instanceof Enrollment && ! $enrollment->by_group) || $this->inGroup($user, $course);
+    }
+
+    /**
+     * The user groups a course enrolls.
+     *
+     * @param  Entry  $course  A course entry, or one of its localizations.
+     * @return list<string> The group handles the course names, or none while the `groups` feature is off.
+     */
+    public static function groups(Entry $course): array
+    {
+        if (! Features::enabled(Features::GROUPS)) {
+            return [];
+        }
+
+        // Read the course's own value, which a localization inherits
+        $value = self::origin($course)->value('groups');
+        $handles = is_array($value) ? $value : [$value];
+
+        return array_values(array_unique(array_filter($handles, static fn (mixed $handle): bool => is_string($handle) && $handle !== '')));
+    }
+
+    /**
+     * Whether a user belongs to one of a course's user groups.
+     *
+     * @param  ?User  $user  The signed-in user, or null for a visitor.
+     * @param  Entry  $course  A course entry.
+     * @return bool True when the user is in a group the course names and that group exists.
+     */
+    public function inGroup(?User $user, Entry $course): bool
+    {
+        if (! $user instanceof User) {
+            return false;
+        }
+
+        return array_any(self::groups($course), fn (string $handle): bool => $user->isInGroup($handle) === true);
     }
 
     /**

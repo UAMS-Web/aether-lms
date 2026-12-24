@@ -12,6 +12,7 @@ use Statamic\Events\EntrySaved;
 use Statamic\Facades\User;
 use Statamic\Providers\AddonServiceProvider;
 use Statamic\Tags\Tags;
+use UAMSWeb\Aether\Lms\Console\EnrollGroups;
 use UAMSWeb\Aether\Lms\Console\InstallCollections;
 use UAMSWeb\Aether\Lms\Enrollment\CourseAccess;
 use UAMSWeb\Aether\Lms\Enrollment\EnrollController;
@@ -65,6 +66,7 @@ class ServiceProvider extends AddonServiceProvider
      * @var list<class-string<Command>>
      */
     protected $commands = [
+        EnrollGroups::class,
         InstallCollections::class,
     ];
 
