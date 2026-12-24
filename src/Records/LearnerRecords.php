@@ -29,6 +29,9 @@ final class LearnerRecords
     /**
      * Enroll a learner in a course, once.
      *
+     * An enrollment the learner had through a user group becomes their own, so it
+     * outlasts their membership.
+     *
      * @param  string  $userId  The Statamic user id.
      * @param  string  $courseId  The course entry id.
      * @return Enrollment The enrollment, new or existing.
@@ -36,13 +39,69 @@ final class LearnerRecords
     public function enroll(string $userId, string $courseId): Enrollment
     {
         // Write the row unless the learner is already enrolled
-        $written = Enrollment::query()->insertOrIgnore([
+        $written = $this->insert($userId, $courseId, byGroup: false);
+
+        // Make an enrollment through a group the learner's own
+        if ($written === 0) {
+            Enrollment::query()->where('user_id', $userId)->where('course_id', $courseId)->where('by_group', true)->update(['by_group' => false]);
+        }
+
+        return $this->announce($userId, $courseId, $written);
+    }
+
+    /**
+     * Enroll a learner in a course through one of its user groups, once.
+     *
+     * The row lets the learner in only while they belong to one of the course's
+     * groups. A learner already enrolled keeps the row they have, and is not
+     * written to again.
+     *
+     * @param  string  $userId  The Statamic user id.
+     * @param  string  $courseId  The course entry id.
+     * @return bool True when this call wrote the row.
+     */
+    public function enrollThroughGroup(string $userId, string $courseId): bool
+    {
+        // Read before writing, as a member opening each lesson asks every time
+        if (Enrollment::query()->where('user_id', $userId)->where('course_id', $courseId)->exists()) {
+            return false;
+        }
+
+        // Write the row unless a request in between already did
+        $written = $this->insert($userId, $courseId, byGroup: true);
+        $this->announce($userId, $courseId, $written);
+
+        return $written === 1;
+    }
+
+    /**
+     * Write an enrollment row unless one exists.
+     *
+     * @param  string  $userId  The Statamic user id.
+     * @param  string  $courseId  The course entry id.
+     * @param  bool  $byGroup  Whether the row comes from a user group.
+     * @return int 1 when the row was written, 0 when it already existed.
+     */
+    private function insert(string $userId, string $courseId, bool $byGroup): int
+    {
+        return Enrollment::query()->insertOrIgnore([
             'user_id' => $userId,
             'course_id' => $courseId,
             'enrolled_at' => Date::now(),
+            'by_group' => $byGroup,
         ]);
+    }
 
-        // Read the row back, and announce it only when this call wrote it
+    /**
+     * Read an enrollment back, announcing it when the call that wrote it was this one.
+     *
+     * @param  string  $userId  The Statamic user id.
+     * @param  string  $courseId  The course entry id.
+     * @param  int  $written  How many rows the insert wrote.
+     * @return Enrollment The enrollment.
+     */
+    private function announce(string $userId, string $courseId, int $written): Enrollment
+    {
         $enrollment = Enrollment::query()->where('user_id', $userId)->where('course_id', $courseId)->sole();
         if ($written === 1) {
             event(new LearnerEnrolled($enrollment));

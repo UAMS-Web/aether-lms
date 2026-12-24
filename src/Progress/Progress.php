@@ -5,7 +5,9 @@ declare(strict_types=1);
 namespace UAMSWeb\Aether\Lms\Progress;
 
 use Statamic\Contracts\Auth\User;
+use Statamic\Contracts\Entries\Collection as CollectionContract;
 use Statamic\Entries\Entry;
+use Statamic\Facades\Collection;
 use Statamic\Facades\Entry as Entries;
 use UAMSWeb\Aether\Lms\Enrollment\CourseAccess;
 use UAMSWeb\Aether\Lms\Features;
@@ -101,11 +103,12 @@ final readonly class Progress
      * The live quizzes a lesson or topic owns.
      *
      * @param  Entry  $entry  A lesson or topic entry.
-     * @return list<Entry> The quizzes whose owner is the entry, one per quiz however many sites it is localized in; none when quizzes are off.
+     * @return list<Entry> The quizzes whose owner is the entry, one per quiz however many sites it is localized in; none when quizzes are off or the site has no quiz collection.
      */
     public function quizzes(Entry $entry): array
     {
-        if (! Quizzes::enabled()) {
+        // A site that never created the quiz collection has no quizzes, rather than an error
+        if (! Quizzes::enabled() || ! Collection::findByHandle(Quizzes::COLLECTION) instanceof CollectionContract) {
             return [];
         }
 

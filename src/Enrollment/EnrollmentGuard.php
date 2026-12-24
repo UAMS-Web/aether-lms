@@ -30,6 +30,9 @@ use UAMSWeb\Aether\Lms\Structure\Structure;
  * or not live is not found, and so is a draft lesson or topic of such a course
  * to anyone but staff: nothing then says who may see it.
  *
+ * A member of one of the course's user groups who opens one of its lessons or
+ * topics has their enrollment recorded then, once ({@see CourseAccess::recordGroupEnrollment()}).
+ *
  * In a course with linear progression it also shows the locked page in place of
  * a lesson or topic the user has not reached, naming the lesson to finish first
  * ({@see Progress::blocker()}), and marks the course's lessons and topics
@@ -133,10 +136,16 @@ final readonly class EnrollmentGuard
             throw new NotFoundHttpException;
         }
 
-        // Show the content to staff and enrolled users once linear progression opens it, and the explanation to everyone else
-        return self::private($this->access->canView($user, $course)
-            ? ($this->locked($entry, $course, $user) ?? $next($request))
-            : response()->view('aether-lms::not-enrolled', $this->state->for($course, $user) + ['page_title' => self::title($entry)], 403));
+        // Show the explanation to anyone who may not view the content
+        if (! $this->access->canView($user, $course)) {
+            return self::private(response()->view('aether-lms::not-enrolled', $this->state->for($course, $user) + ['page_title' => self::title($entry)], 403));
+        }
+
+        // Record a group member's enrollment the first time they open the course's content
+        $this->access->recordGroupEnrollment($user, $course);
+
+        // Show the content to staff and enrolled users once linear progression opens it
+        return self::private($this->locked($entry, $course, $user) ?? $next($request));
     }
 
     /**

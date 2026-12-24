@@ -77,7 +77,7 @@ A course's access mode decides who sees its lessons and topics:
 | --- | --- | --- |
 | `open` | nobody needs to | anyone |
 | `free` | a signed-in user, themselves | enrolled users and staff |
-| `closed` | staff (a later release) | enrolled users and staff |
+| `closed` | staff (a later release), or a user group | enrolled users and staff |
 
 Staff are super users and users who may view `lms_courses` entries in the Control Panel. Anyone else who opens a lesson or topic of a `free` or `closed` course gets a page explaining why, with a 403 status, in place of the lesson. A lesson or topic whose course is missing or unpublished is not found, and so is a draft lesson or topic of a `free` or `closed` course, to anyone but staff. A localized lesson, topic or course follows the course it localizes, and an enrollment is recorded against that course.
 
@@ -92,6 +92,19 @@ Put the enroll control on a course page with the `lms_enroll` tag:
 ```
 
 It shows a signed-in user an enroll button for a `free` course, and a visitor a sign-in link that comes back to the course. The add-on has no sign-in page: set `AETHER_LMS_LOGIN_URL` (default `/login`) to the site's own. Used as a pair, the tag gives its contents `access_mode`, `signed_in`, `enrolled`, `can_enroll`, `enroll_url`, `login_url`, `course_title` and `course_url`. The button posts to `/!/aether-lms/enroll/{course}`, which checks the CSRF token and allows `AETHER_LMS_ENROLL_ATTEMPTS` (default 10) requests a minute per user. The control differs from user to user except on an `open` course; on any page other than the course's own, such as a course catalog, wrap it in `{{ nocache }}…{{ /nocache }}` so the static cache does not store one user's control for another.
+
+### Enrolling a user group
+
+A course's **User groups** field enrolls every member of the Statamic user groups it names in a `free` or `closed` course, including members added later. A member opens the course's lessons and topics without enrolling, and the add-on records their enrollment the first time they open one, complete one or submit one of its quizzes. An enrollment recorded that way lasts only while the user stays in one of the course's groups: removing them from the group, removing the group from the course or deleting the group ends their access, and keeps their enrollment, completions and quiz attempts. A member who enrolls themselves in a `free` course keeps that enrollment after leaving the group.
+
+Members who have not opened a lesson have no enrollment recorded yet. To record one for every current member, for reports that read them, run:
+
+```bash
+php artisan aether-lms:enroll-groups
+php artisan aether-lms:enroll-groups --course=<course id>
+```
+
+It reports how many enrollments it wrote for each course, skips `open` courses and groups that do not exist, and writes nothing a second time. The `groups` feature switch (`AETHER_LMS_GROUPS`) turns group enrollment off; the field is then ignored and the command refuses to run.
 
 To restyle the control or the explanation page, copy `resources/views/enroll.blade.php` or `not-enrolled.blade.php` to the site's `resources/views/vendor/aether-lms/`.
 

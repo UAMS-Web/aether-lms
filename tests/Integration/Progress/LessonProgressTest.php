@@ -482,3 +482,12 @@ it('sends a page rendering either tag uncacheable and private, naming a topic as
     'the completion control on a topic' => ['lms-fixture-complete', 'topic'],
     'the progress tag on a lesson' => ['lms-fixture-progress', 'lesson'],
 ]);
+
+it('marks a lesson complete on a site that never created the quiz collection', function (): void {
+    mustBe(StatamicCollection::class, Collection::findByHandle(Quizzes::COLLECTION), 'quiz collection')->delete();
+    progressLearner();
+
+    // Completing a lesson reads no quiz, rather than failing on the missing collection
+    $this->from('/lms_lessons/one')->post('/!/aether-lms/complete/one')->assertRedirect('/lms_lessons/one');
+    expect(completedBy('learner'))->toBe(['one']);
+});
