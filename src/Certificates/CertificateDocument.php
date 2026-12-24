@@ -4,8 +4,11 @@ declare(strict_types=1);
 
 namespace UAMSWeb\Aether\Lms\Certificates;
 
+use Illuminate\Contracts\Cache\LockTimeoutException;
 use Illuminate\Contracts\Filesystem\Filesystem;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Storage;
+use League\Flysystem\FilesystemException;
 use Statamic\Assets\Asset;
 use Statamic\Entries\Entry;
 use Statamic\Facades\Entry as Entries;
@@ -25,7 +28,7 @@ use UAMSWeb\Aether\Lms\Records\IssuedCertificate;
 final readonly class CertificateDocument
 {
     /**
-     * The heading used when the certificate's template has been deleted.
+     * The heading used when the certificate's template has been deleted or has none.
      */
     public const string DEFAULT_HEADING = 'Certificate of Completion';
 
@@ -78,9 +81,47 @@ final readonly class CertificateDocument
             return $certificate->path;
         }
 
+        // Render each certificate once at a time, so parallel first downloads start one browser and the others wait for its file
+        $seconds = Certificates::renderTimeout();
+        $path = null;
+        try {
+            Cache::lock('aether-lms:certificate:'.$certificate->code, $seconds + 30)
+                ->block($seconds + 5, function () use ($certificate, $disk, &$path): void {
+                    $path = $this->store($certificate->refresh(), $disk);
+                });
+        } catch (LockTimeoutException $lockTimeoutException) {
+            throw new CertificateRenderFailed("The certificate {$certificate->code} is still being prepared by another request.", 0, $lockTimeoutException);
+        }
+
+        return (string) $path;
+    }
+
+    /**
+     * Render and store the PDF, unless the request that held the lock before stored it.
+     *
+     * @param  IssuedCertificate  $certificate  The certificate, read again under the lock.
+     * @param  Filesystem  $disk  The certificate disk.
+     * @return string The path on the disk.
+     *
+     * @throws CertificateRenderFailed When the PDF could not be rendered or stored.
+     */
+    private function store(IssuedCertificate $certificate, Filesystem $disk): string
+    {
+        // Serve the file another request stored while this one waited
+        if ($certificate->path !== null && $disk->exists($certificate->path)) {
+            return $certificate->path;
+        }
+
         // Render it, store it, and remember where
         $path = self::path($certificate);
-        if (! $disk->put($path, $this->renderer->render($this->html($certificate)))) {
+        $pdf = $this->renderer->render($this->html($certificate));
+        try {
+            $stored = $disk->put($path, $pdf);
+        } catch (FilesystemException $filesystemException) {
+            throw new CertificateRenderFailed("The certificate {$certificate->code} was rendered but could not be stored at {$path}: {$filesystemException->getMessage()}", 0, $filesystemException);
+        }
+
+        if (! $stored) {
             throw new CertificateRenderFailed("The certificate {$certificate->code} was rendered but could not be stored at {$path}.");
         }
 

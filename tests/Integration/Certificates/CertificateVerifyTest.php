@@ -74,3 +74,22 @@ it('prints an unknown code escaped and shortened', function (): void {
         ->assertSee('&lt;B&gt;'.str_repeat('X', 29), false)
         ->assertDontSee(str_repeat('X', 30), false);
 });
+
+it('limits verifications to the configured requests a minute', function (): void {
+    // Allow two a minute
+    config()->set('aether-lms.certificates.requests_per_minute', 2);
+
+    // Expect the third refused
+    $this->get("/!/aether-lms/certificates/{$this->code}")->assertOk();
+    $this->get("/!/aether-lms/certificates/{$this->code}")->assertOk();
+    $this->get("/!/aether-lms/certificates/{$this->code}")->assertTooManyRequests();
+    $this->get("/!/aether-lms/certificates/{$this->code}/download")->assertTooManyRequests();
+});
+
+it('shows the course title as issued, after the course is renamed', function (): void {
+    // Rename the course after issuing
+    certificateRetitle('course', 'Renamed Course');
+
+    // Expect the issued title
+    $this->get("/!/aether-lms/certificates/{$this->code}")->assertOk()->assertDontSee('Renamed Course');
+});

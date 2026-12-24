@@ -33,14 +33,16 @@ final class BrowsershotRenderer implements CertificateRenderer
     #[\Override]
     public function render(string $html): string
     {
-        $browsershot = $this->configure(Browsershot::html($html))
-            ->format('Letter')
-            ->landscape()
-            ->showBackground()
-            ->margins(0, 0, 0, 0);
-
+        // Build the request inside the guard: Browsershot refuses HTML naming `view-source` or a local address before it starts a browser
         try {
-            return $browsershot->pdf();
+            return $this->configure(Browsershot::html($html))
+                ->disableJavascript()
+                ->taggedPdf()
+                ->format('Letter')
+                ->landscape()
+                ->showBackground()
+                ->margins(0, 0, 0, 0)
+                ->pdf();
         } catch (CouldNotTakeBrowsershot|HtmlIsNotAllowedToContainFile|RemoteConnectionException|UnsuccessfulResponse|ProcessFailedException|ProcessTimedOutException $exception) {
             throw new CertificateRenderFailed('Browsershot could not render the certificate: '.$exception->getMessage(), 0, $exception);
         }
@@ -67,8 +69,7 @@ final class BrowsershotRenderer implements CertificateRenderer
             }
         }
 
-        $timeout = config('aether-lms.certificates.browsershot.timeout');
-        $browsershot->timeout(is_int($timeout) && $timeout > 0 ? $timeout : 60);
+        $browsershot->timeout(Certificates::renderTimeout());
 
         if (config('aether-lms.certificates.browsershot.no_sandbox') === true) {
             $browsershot->noSandbox();

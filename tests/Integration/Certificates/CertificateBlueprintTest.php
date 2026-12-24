@@ -104,8 +104,8 @@ it("adds a logo field picking from the site's only container, or the configured 
     $logo = $field instanceof Field ? $field : null;
 
     // Expect it only with a container, picking one image from it
-    expect($logo === null ? null : $logo->config()['container'] ?? null)->toBe($expected);
-    if ($logo !== null) {
+    expect($logo instanceof Field ? $logo->config()['container'] ?? null : null)->toBe($expected);
+    if ($logo instanceof Field) {
         expect($logo->config())->toMatchArray(['type' => 'assets', 'max_files' => 1, 'validate' => ['image']]);
     }
 })->with([

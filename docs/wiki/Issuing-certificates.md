@@ -22,7 +22,7 @@ The migration creates `lms_certificate_issued`, and the command creates the **Ce
 5. Pick a **Logo**, if the field is there; it appears when the site has one asset container, or one named in `certificates.logo_container`.
 6. Publish the entry.
 
-**Note:** only a published template issues certificates, and a certificate is issued when the course is completed, so a learner who completed the course before the template existed has none.
+**Note:** only a published template issues certificates. A learner who completed the course before the template was published is issued theirs the next time they open a page showing `{{ lms_certificate }}`.
 
 ## What a learner gets
 

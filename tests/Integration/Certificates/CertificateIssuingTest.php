@@ -4,10 +4,12 @@ declare(strict_types=1);
 
 // cspell:ignore María Ñúñez Ödegård ABCDEFGHJKMNPQRSTVWXYZ
 
+use Illuminate\Database\QueryException;
 use Illuminate\Filesystem\Filesystem;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Schema;
 use Statamic\Entries\Collection as StatamicCollection;
 use Statamic\Entries\Entry as StatamicEntry;
 use Statamic\Facades\Collection;
@@ -110,6 +112,46 @@ it('completes the course and issues nothing on a site without the certificate co
     expect(Enrollment::query()->where('user_id', 'learner')->sole()->completed_at)->not->toBeNull()
         ->and(IssuedCertificate::query()->count())->toBe(0);
 });
+
+it('completes the course and logs, rather than failing, when the certificate cannot be issued', function (): void {
+    // Take the table away, so the insert fails
+    $log = Log::spy();
+    Schema::drop('lms_certificate_issued');
+
+    // Complete the course
+    app(LearnerRecords::class)->completeCourse('learner', 'course');
+
+    // Expect the course complete, and the failure logged with who and what
+    expect(Enrollment::query()->where('user_id', 'learner')->sole()->completed_at)->not->toBeNull();
+    $log->shouldHaveReceived('error')->once()->withArgs(fn (string $message, array $context): bool => $message === 'Aether LMS could not issue a certificate.'
+        && $context['user_id'] === 'learner' && $context['course_id'] === 'course' && $context['error'] !== '');
+});
+
+it('issues a course title and name longer than 255 characters in full', function (): void {
+    // Give the course and the learner long values, and complete it
+    $title = str_repeat('A long course title ', 16);
+    $name = str_repeat('Name ', 60);
+    certificateRetitle('course', $title);
+    certificateLearner('learner', $name);
+    app(LearnerRecords::class)->completeCourse('learner', 'course');
+
+    // Expect both whole
+    $certificate = IssuedCertificate::query()->sole();
+    expect(strlen($title))->toBeGreaterThan(255)
+        ->and($certificate->course_title)->toBe(trim($title))
+        ->and($certificate->learner_name)->toBe(trim($name));
+});
+
+it('keeps one certificate per learner and course, and one per code, in the table itself', function (string $clash): void {
+    // Issue one, then insert a second row past the issuer that repeats the learner and course, or the code
+    app(LearnerRecords::class)->completeCourse('learner', 'course');
+    $row = IssuedCertificate::query()->sole()->getAttributes();
+    unset($row['id']);
+    $row = $clash === 'learner and course' ? [...$row, 'code' => 'ZZZZZZZZZZZZ'] : [...$row, 'user_id' => 'other'];
+
+    // Expect the database to refuse it
+    expect(fn () => IssuedCertificate::query()->insert($row))->toThrow(QueryException::class);
+})->with(['learner and course', 'code']);
 
 it('issues nothing for an enrollment that is not complete', function (): void {
     // Ask for the certificate of an enrollment not yet complete

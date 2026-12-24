@@ -111,3 +111,29 @@ it('prints the verification code and where to check it', function (): void {
     expect(app(CertificateDocument::class)->html($certificate))
         ->toContain("Verification code {$certificate->code}, checked at http://localhost/!/aether-lms/certificates/{$certificate->code}");
 });
+
+it("uses the course's current template when the one that issued it was deleted", function (): void {
+    // Issue, delete the template, and publish another for the course
+    certificateTemplate('template', 'course', ['title' => 'First Heading']);
+    $certificate = issuedTo('Learner');
+    mustBe(StatamicEntry::class, Entries::find('template'), 'the template')->delete();
+    certificateTemplate('replacement', 'course', ['title' => 'Replacement Heading']);
+
+    // Expect the replacement's heading
+    expect(app(CertificateDocument::class)->html($certificate))->toContain('<h1>Replacement Heading</h1>')
+        ->not->toContain('First Heading');
+});
+
+it('prints the name and course title as issued, after both are renamed', function (): void {
+    // Issue, then rename the course and the learner
+    certificateTemplate('template', 'course');
+    $certificate = issuedTo('Original Name');
+    certificateRetitle('course', 'Renamed Course');
+    certificateLearner('learner', 'Renamed Name');
+
+    // Expect the issued values in the title and the body
+    expect(app(CertificateDocument::class)->html($certificate))
+        ->toContain('<title>Certificate of Completion: Interprofessional Communication</title>')
+        ->toContain('<span class="lms-certificate-learner">Original Name</span>')
+        ->not->toContain('Renamed');
+});

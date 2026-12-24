@@ -114,10 +114,37 @@ it("answers 503 and logs the certificate's code when the PDF cannot be rendered"
     $response = $this->actingAs($this->learner)->get($this->url);
 
     // Expect the failure explained, logged with the code, and nothing stored
-    $response->assertStatus(503)->assertSee('could not be prepared')->assertSee('is issued and safe');
+    $response->assertStatus(503)->assertSee('could not be prepared')->assertSee('is issued and safe')->assertHeader('Retry-After', '60');
+    expect((string) $response->headers->get('Cache-Control'))->toContain('no-store')->toContain('private');
     $log->shouldHaveReceived('error')->once()->withArgs(fn (string $message, array $context): bool => str_contains($message, 'could not render')
         && $context['code'] === $this->certificate->code
         && $context['error'] === 'The fake renderer was told to fail.');
     expect($this->certificate->refresh()->path)->toBeNull()
         ->and(CertificateDocument::disk()->exists(CertificateDocument::path($this->certificate)))->toBeFalse();
+});
+
+it('serves the file a concurrent first download stored while this one waited, rendering nothing', function (): void {
+    // Read the certificate, then let another request render and store it first
+    $stale = IssuedCertificate::query()->sole();
+    $document = app(CertificateDocument::class);
+    $path = $document->pdf(IssuedCertificate::query()->sole());
+    $this->renderer->rendered = [];
+
+    // Ask for the PDF with the copy read before it was stored
+    expect($stale->path)->toBeNull()
+        ->and($document->pdf($stale))->toBe($path)
+        ->and($this->renderer->rendered)->toBe([]);
+});
+
+it('releases the render lock, so a certificate whose file was deleted renders again at once', function (): void {
+    // Render once, delete the file, and render again
+    $document = app(CertificateDocument::class);
+    $path = $document->pdf($this->certificate);
+    CertificateDocument::disk()->delete($path);
+
+    // Expect a second render, without waiting on the first's lock
+    $started = microtime(true);
+    expect($document->pdf($this->certificate->refresh()))->toBe($path)
+        ->and($this->renderer->rendered)->toHaveCount(2)
+        ->and(microtime(true) - $started)->toBeLessThan(2.0);
 });

@@ -13,7 +13,8 @@ use UAMSWeb\Aether\Lms\Certificates\CertificateIssuer;
 /**
  * A certificate issued to a learner for a course: a row of `lms_certificate_issued`.
  *
- * Written only through {@see CertificateIssuer}.
+ * Created only by {@see CertificateIssuer}; {@see CertificateDocument} records where
+ * the rendered PDF is stored.
  *
  * @property int $id The row id.
  * @property string $user_id The Statamic user id.

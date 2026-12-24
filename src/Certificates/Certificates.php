@@ -70,6 +70,33 @@ final class Certificates
     }
 
     /**
+     * The origin ids of the entries a template names, so a course picked in another site still matches.
+     *
+     * @param  list<string>  $ids  The ids the template's course field holds.
+     * @return list<string> Each one's origin id, or the id itself when it names no entry.
+     */
+    private static function originIds(array $ids): array
+    {
+        return array_map(static function (string $id): string {
+            $entry = Entries::find($id);
+
+            return $entry instanceof Entry ? CourseAccess::entryId(CourseAccess::origin($entry)) : $id;
+        }, $ids);
+    }
+
+    /**
+     * The seconds a render may take before it gives up: `certificates.browsershot.timeout`, or 60.
+     *
+     * @return int The timeout.
+     */
+    public static function renderTimeout(): int
+    {
+        $timeout = config('aether-lms.certificates.browsershot.timeout');
+
+        return is_int($timeout) && $timeout > 0 ? $timeout : 60;
+    }
+
+    /**
      * The published template that names a course, read from the templates in their origin site.
      *
      * When more than one names the course, the first by id is used, so the choice
@@ -89,7 +116,7 @@ final class Certificates
         $templates = [];
         foreach (Entries::whereCollection(self::COLLECTION)->all() as $template) {
             if ($template instanceof Entry && $template->published() && ! $template->hasOrigin()
-                && in_array($courseId, CourseOutline::ids($template->value('course')), true)) {
+                && in_array($courseId, self::originIds(CourseOutline::ids($template->value('course'))), true)) {
                 $templates[CourseAccess::entryId($template)] = $template;
             }
         }

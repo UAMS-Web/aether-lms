@@ -91,3 +91,26 @@ it('renders nothing with certificates off, or off a course', function (string $c
     expect(renderCertificateTag('{{ lms_certificate }}x{{ /lms_certificate }}', $page))->toBe('')
         ->and(request()->attributes->get(EnrollmentGuard::PER_USER))->toBeNull();
 })->with(['certificates off', 'not a course']);
+
+it('issues the certificate a completed course has none of, dated when the course was completed', function (): void {
+    // Lose the certificate, as when issuing failed or the template came later, and view the course weeks after
+    IssuedCertificate::query()->delete();
+    Date::setTestNow('2027-01-15 09:00:00');
+    $this->actingAs($this->learner);
+
+    // Expect a certificate issued now, carrying the completion date
+    expect(renderCertificateTag('{{ lms_certificate }}{{ completed_on }}{{ /lms_certificate }}'))->toBe('December 24, 2026');
+    $certificate = IssuedCertificate::query()->sole();
+    expect($certificate->issued_at->toDateString())->toBe('2027-01-15');
+    Date::setTestNow();
+});
+
+it('issues nothing to a learner enrolled who has not completed the course', function (): void {
+    // Enroll another learner without completing
+    $this->actingAs(certificateLearner('other', 'Other'));
+    app(LearnerRecords::class)->enroll('other', 'course');
+
+    // Expect nothing issued
+    expect(renderCertificateTag('{{ lms_certificate }}'))->toBe('')
+        ->and(IssuedCertificate::query()->where('user_id', 'other')->exists())->toBeFalse();
+});

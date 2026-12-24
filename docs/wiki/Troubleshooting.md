@@ -78,9 +78,9 @@ Browsershot could not render the certificate: Error: Could not find chrome-headl
 
 The learner completes the course, but `lms_certificate_issued` has no row for them, so there is nothing to download.
 
-**Cause:** no published entry in `lms_certificates` names the course in its **Course** field, `features.certificates` or `features.structure` is off, or the learner's user record no longer exists, which the log reports as `Aether LMS issued no certificate: the learner could not be found.`
+**Cause:** no published entry in `lms_certificates` names the course in its **Course** field, `features.certificates` or `features.structure` is off, or the learner's user record no longer exists, which the log reports as `Aether LMS issued no certificate: the learner could not be found.` When issuing itself failed, the log holds `Aether LMS could not issue a certificate.` with the `user_id`, `course_id` and `error`; the course is still recorded as complete.
 
-**Fix:** publish a template naming the course. A learner who completed the course before the template existed is not issued one retroactively.
+**Fix:** publish a template naming the course, or fix what the logged error names. The learner is issued the certificate the next time they open a page showing `{{ lms_certificate }}`.
 
 ## Fixed
 

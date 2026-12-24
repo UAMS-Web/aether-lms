@@ -30,8 +30,8 @@ return new class extends Migration
             $table->string('course_id', 191)->collation(LearnerIds::collation());
             $table->string('template_id', 191)->collation(LearnerIds::collation());
             $table->string('code', 32)->collation(LearnerIds::collation());
-            $table->string('learner_name');
-            $table->string('course_title');
+            $table->text('learner_name');
+            $table->text('course_title');
             $table->dateTime('completed_at');
             $table->dateTime('issued_at');
             $table->string('path')->nullable();

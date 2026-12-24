@@ -312,7 +312,8 @@ jobs:
 
   # The learner record tables (`database/migrations`) must migrate forward and back, and keep their
   # unique constraints, on every database a site runs, and every job above runs on SQLite only. These
-  # legs run the record tests against MySQL and PostgreSQL service containers, serially, because
+  # legs run the record and certificate tests against MySQL and PostgreSQL service containers
+  # (certificates rely on each engine's insert-or-ignore and its column lengths), serially, because
   # `RefreshDatabase` rebuilds the one database each leg has. Two jobs rather than one matrix job,
   # for the reason the compatibility legs give above.
   database-mysql:
@@ -343,7 +344,7 @@ jobs:
       - uses: ./.github/actions/setup
         with:
           php-version: '8.4'
-      - run: vendor/bin/pest tests/Integration/Records
+      - run: vendor/bin/pest tests/Integration/Records tests/Integration/Certificates
 
   database-pgsql:
     name: Database (PostgreSQL)
@@ -374,7 +375,7 @@ jobs:
       - uses: ./.github/actions/setup
         with:
           php-version: '8.4'
-      - run: vendor/bin/pest tests/Integration/Records
+      - run: vendor/bin/pest tests/Integration/Records tests/Integration/Certificates
 
   # A certificate is a PDF rendered by a headless Chromium through spatie/browsershot (decided on
   # UAMS-Web/aether-lms#11), and the bar is a tagged PDF with its language set and its title shown.

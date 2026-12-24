@@ -32,7 +32,7 @@ The certificate routes are read with `GET`, so they carry no CSRF token; both sh
 | `lms_enrollments` | One row per learner and course: when they enrolled, when they completed it, and whether the row was written through a user group. |
 | `lms_progress` | One row per learner and completed lesson or topic. |
 | `lms_quiz_attempts` | Each quiz attempt: score, percentage, passed, pending review, and the answers submitted. |
-| `lms_certificate_issued` | One row per learner and course whose completion issued a certificate: the name, course title and completion date as issued, the template, the verification code, and where the PDF is stored once rendered. Written only through `UAMSWeb\Aether\Lms\Certificates\CertificateIssuer`. |
+| `lms_certificate_issued` | One row per learner and course whose completion issued a certificate: the name, course title and completion date as issued, the template, the verification code, and where the PDF is stored once rendered. Created only by `UAMSWeb\Aether\Lms\Certificates\CertificateIssuer`. |
 
 A learner and an entry are stored by their Statamic ids. Every read and write goes through `UAMSWeb\Aether\Lms\Records\LearnerRecords`.
 

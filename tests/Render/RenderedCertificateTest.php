@@ -20,7 +20,7 @@ use UAMSWeb\Aether\Lms\Records\LearnerRecords;
  * Outside the Unit and Integration suites, because it needs Node, the
  * `puppeteer` npm package and a browser. The `Certificate PDF (real render)` CI
  * job installs them and runs this file; locally, run `npm ci`, then
- * `npx puppeteer browsers install chrome`, then the command below. With no
+ * `npx puppeteer browsers install chrome-headless-shell`, then the command below. With no
  * browser it fails rather than skips, so a broken install cannot pass.
  *
  * @command  vendor/bin/pest tests/Render

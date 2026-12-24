@@ -20,7 +20,8 @@ use UAMSWeb\Aether\Lms\Records\IssuedCertificate;
 /**
  * Issues a learner's certificate for a completed course, once.
  *
- * The only writer of `lms_certificate_issued`. The row is written with an insert
+ * The only code that creates rows of `lms_certificate_issued`; {@see CertificateDocument}
+ * only records where a rendered PDF is stored. The row is written with an insert
  * that the table's unique learner and course pair turns into a no-op when the
  * certificate already exists, so a completion announced twice, or two requests
  * at once, leave one certificate and fire one {@see CertificateIssued}.
@@ -101,6 +102,29 @@ final class CertificateIssuer
         }
 
         throw new \RuntimeException("Aether LMS could not issue a certificate to user {$enrollment->user_id} for course {$enrollment->course_id}: every verification code tried was taken.");
+    }
+
+    /**
+     * Issue the certificate as {@see self::issue()} does, logging a failure instead of throwing it.
+     *
+     * Completing a course and showing a learner their certificate call this, so a
+     * certificate that cannot be issued never fails the request around it. The
+     * completion is already saved by then, so the tag tries again on the learner's
+     * next visit.
+     *
+     * @param  Enrollment  $enrollment  A completed enrollment.
+     * @return ?IssuedCertificate The certificate, or null when none was issued.
+     */
+    public function issueOrLog(Enrollment $enrollment): ?IssuedCertificate
+    {
+        // Catch everything: a database error, every code taken, or a site's own listener on CertificateIssued
+        try {
+            return $this->issue($enrollment);
+        } catch (\Throwable $throwable) {
+            Log::error('Aether LMS could not issue a certificate.', ['user_id' => $enrollment->user_id, 'course_id' => $enrollment->course_id, 'error' => $throwable->getMessage()]);
+
+            return null;
+        }
     }
 
     /**

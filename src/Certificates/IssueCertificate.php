@@ -8,6 +8,9 @@ use UAMSWeb\Aether\Lms\Events\CourseCompleted;
 
 /**
  * Issues the certificate a course's completion earns, when the course has a template.
+ *
+ * A certificate that cannot be issued is logged rather than thrown, so it never
+ * fails the request that completed the course.
  */
 final readonly class IssueCertificate
 {
@@ -23,6 +26,6 @@ final readonly class IssueCertificate
      */
     public function handle(CourseCompleted $event): void
     {
-        $this->issuer->issue($event->enrollment);
+        $this->issuer->issueOrLog($event->enrollment);
     }
 }
