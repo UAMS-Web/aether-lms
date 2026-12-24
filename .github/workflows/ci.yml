@@ -274,13 +274,79 @@ jobs:
       - run: composer stan
       - run: composer test
 
+  # The learner record tables (`database/migrations`) must migrate forward and back, and keep their
+  # unique constraints, on every database a site runs, and every job above runs on SQLite only. These
+  # legs run the record tests against MySQL and PostgreSQL service containers, serially, because
+  # `RefreshDatabase` rebuilds the one database each leg has. Two jobs rather than one matrix job,
+  # for the reason the compatibility legs give above.
+  database-mysql:
+    name: Database (MySQL)
+    runs-on: ubuntu-latest
+    # Budget kill-switch: see the RUN_REMOTE_CI note in the header.
+    if: vars.RUN_REMOTE_CI != 'false'
+    timeout-minutes: 15
+    services:
+      mysql:
+        image: mysql:8.4
+        env:
+          MYSQL_ALLOW_EMPTY_PASSWORD: 'yes'
+          MYSQL_DATABASE: aether_lms
+        ports: ['3306:3306']
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1"
+          --health-interval=5s --health-timeout=5s --health-retries=20
+    env:
+      DB_CONNECTION: mysql
+      DB_HOST: 127.0.0.1
+      DB_PORT: '3306'
+      DB_DATABASE: aether_lms
+      DB_USERNAME: root
+      DB_PASSWORD: ''
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup
+        with:
+          php-version: '8.4'
+      - run: vendor/bin/pest tests/Integration/Records
+
+  database-pgsql:
+    name: Database (PostgreSQL)
+    runs-on: ubuntu-latest
+    # Budget kill-switch: see the RUN_REMOTE_CI note in the header.
+    if: vars.RUN_REMOTE_CI != 'false'
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: aether
+          POSTGRES_PASSWORD: aether
+          POSTGRES_DB: aether_lms
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd="pg_isready -U aether"
+          --health-interval=5s --health-timeout=5s --health-retries=20
+    env:
+      DB_CONNECTION: pgsql
+      DB_HOST: 127.0.0.1
+      DB_PORT: '5432'
+      DB_DATABASE: aether_lms
+      DB_USERNAME: aether
+      DB_PASSWORD: aether
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup
+        with:
+          php-version: '8.4'
+      - run: vendor/bin/pest tests/Integration/Records
+
   # The aggregate a ruleset requires; see THE `CI` AGGREGATE in the header. `always()` runs it
   # when a needed job failed, so it reports a failure rather than staying pending. It also carries
   # the RUN_REMOTE_CI gate: with the switch off every needed job is skipped, and this job would
   # otherwise fail on those skips and block every merge, where the switch means "nothing ran".
   ci:
     name: CI
-    needs: [checks, decision-log, audit, scripts, spell, built-assets, parallel-safe, compatibility-lowest, compatibility-php85]
+    needs: [checks, decision-log, audit, scripts, spell, built-assets, parallel-safe, compatibility-lowest, compatibility-php85, database-mysql, database-pgsql]
     if: always() && vars.RUN_REMOTE_CI != 'false'
     runs-on: ubuntu-latest
     timeout-minutes: 5

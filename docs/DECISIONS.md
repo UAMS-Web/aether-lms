@@ -105,3 +105,11 @@ Oldest first, one entry per closed decision, so **a new entry is appended to the
 **Rejected.** Saving the collections when the add-on boots: that writes into a deployed site's content on every environment. Registering them in memory on every request: no Statamic API offers that to an add-on, since the store reads only the content directory. Ordering lessons by a `sort` value on each lesson: the course would not show its own order.
 
 **Companion.** `UAMS-Web/aether-knowledge-base`, which serves its blueprints the same way.
+
+## 2026-12-24: Learner records are written once through one repository, and their tables load whatever the feature switches say (#7)
+
+**Decision.** `lms_enrollments`, `lms_progress` and `lms_quiz_attempts` store a learner and an entry by their Statamic ids, as strings. `LearnerRecords` is the only reader and writer. An enrollment and a completion are written with an insert that the table's unique pair turns into a no-op, and the event fires only when the insert wrote a row, so a repeat, or two concurrent calls, leaves one row and one event. A course completes by setting `completed_at` only where it is still empty, with the same rule for its event. `QuizPassed` fires only for a pass that no review can still overturn. The provider loads the migrations whatever the feature switches say. CI runs the record tests on MySQL and PostgreSQL as well as SQLite.
+
+**Why.** A site's users may live in files with string ids, so no database foreign key can reach them. Insert-or-ignore keeps the once-only rule in the database, where concurrent requests cannot race past it. Loading the migrations regardless means switching a feature off never leaves its rows without a schema.
+
+**Rejected.** Reading first and inserting when absent: two requests can both read nothing and both insert or both fire. Database foreign keys to a users table: file-based users have none. Loading the migrations only with their feature on: `php artisan migrate:fresh` on a site with one switched off would rebuild the database without that feature's tables, losing its rows.

@@ -56,5 +56,9 @@ class ServiceProvider extends AddonServiceProvider
     {
         // Serve the course, lesson and topic blueprints, unless the structure feature is off
         Structure::registerBlueprints();
+
+        // Offer the learner record tables to the host's `php artisan migrate`, whatever the feature switches say,
+        // so turning a feature off never leaves its data without a schema
+        $this->loadMigrationsFrom(__DIR__.'/../database/migrations');
     }
 }
