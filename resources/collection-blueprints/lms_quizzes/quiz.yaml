@@ -1,0 +1,160 @@
+title: Quiz
+tabs:
+  main:
+    display: Main
+    sections:
+      -
+        fields:
+          -
+            handle: title
+            field:
+              type: text
+              required: true
+              display: Title
+              validate:
+                - required
+          -
+            handle: owner
+            field:
+              type: entries
+              display: 'Belongs to'
+              instructions: 'The course, lesson or topic this quiz belongs to.'
+              collections:
+                - lms_courses
+                - lms_lessons
+                - lms_topics
+              max_items: 1
+              mode: default
+              validate:
+                - required
+          -
+            handle: pass_percent
+            field:
+              type: float
+              display: 'Pass mark'
+              instructions: 'The percentage of the auto-scored questions a learner needs to pass.'
+              default: 80
+              validate:
+                - required
+                - numeric
+                - 'min:0'
+                - 'max:100'
+          -
+            handle: attempt_limit
+            field:
+              type: integer
+              display: 'Attempt limit'
+              instructions: 'How many times a learner may take the quiz. Leave empty for no limit.'
+              validate:
+                - nullable
+                - integer
+                - 'min:1'
+          -
+            handle: grades
+            field:
+              type: grid
+              display: 'Letter grades'
+              instructions: 'Optional. Each learner gets the grade with the highest percentage their score meets.'
+              add_row: 'Add grade'
+              fields:
+                -
+                  handle: text
+                  field:
+                    type: text
+                    display: Grade
+                    validate:
+                      - required
+                -
+                  handle: value
+                  field:
+                    type: float
+                    display: 'From percentage'
+                    validate:
+                      - required
+                      - numeric
+                      - 'min:0'
+                      - 'max:100'
+          -
+            handle: questions
+            field:
+              type: replicator
+              display: Questions
+              instructions: 'Choice questions are scored as aether-form-settings scores a quiz form; a free-text question waits for a person to review it.'
+              sets:
+                questions:
+                  display: Questions
+                  sets:
+                    choice:
+                      display: 'Choice question'
+                      fields:
+                        -
+                          handle: question
+                          field:
+                            type: text
+                            display: Question
+                            validate:
+                              - required
+                        -
+                          handle: question_fieldtype
+                          field:
+                            type: button_group
+                            display: 'Answered with'
+                            options:
+                              radio: 'One answer (radio buttons)'
+                              select: 'One answer (drop-down list)'
+                              checkboxes: 'Several answers (checkboxes)'
+                            default: radio
+                        -
+                          handle: weighted_score_query
+                          field:
+                            type: toggle
+                            display: 'Weighted scoring'
+                            instructions: 'Score each answer by its weight rather than one point for a completely correct question.'
+                            default: false
+                        -
+                          handle: options
+                          field:
+                            type: grid
+                            display: Answers
+                            mode: stacked
+                            min_rows: 2
+                            add_row: 'Add answer'
+                            validate:
+                              - 'new UAMSWeb\Aether\Lms\Quizzes\MarkedAnswers'
+                            fields:
+                              -
+                                handle: is_correct
+                                field:
+                                  type: toggle
+                                  display: 'Correct answer'
+                                  default: false
+                              -
+                                handle: label
+                                field:
+                                  type: textarea
+                                  display: 'Answer label'
+                                  validate:
+                                    - required
+                              -
+                                handle: weighted_score
+                                field:
+                                  type: float
+                                  display: 'Weighted score'
+                                  if:
+                                    $parent.weighted_score_query: 'equals true'
+                        -
+                          handle: answer_explanation
+                          field:
+                            type: textarea
+                            display: 'Answer explanation'
+                            instructions: 'Optional. Shown with the result.'
+                    free_text:
+                      display: 'Free-text question'
+                      fields:
+                        -
+                          handle: question
+                          field:
+                            type: text
+                            display: Question
+                            validate:
+                              - required

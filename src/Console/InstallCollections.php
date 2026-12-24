@@ -9,6 +9,7 @@ use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
 use Statamic\Facades\Collection;
 use UAMSWeb\Aether\Lms\Features;
+use UAMSWeb\Aether\Lms\Quizzes\Quizzes;
 use UAMSWeb\Aether\Lms\Structure\Structure;
 
 /**
@@ -17,7 +18,7 @@ use UAMSWeb\Aether\Lms\Structure\Structure;
  * A collection that already exists is left as it is, so the command can be run
  * again after an upgrade.
  */
-#[Description('Create the course, lesson and topic collections that are missing')]
+#[Description('Create the course, lesson, topic and quiz collections that are missing')]
 #[Signature('aether-lms:install-collections')]
 final class InstallCollections extends Command
 {
@@ -35,8 +36,9 @@ final class InstallCollections extends Command
             return self::FAILURE;
         }
 
-        // Create each collection that does not exist yet
-        foreach (Structure::COLLECTIONS as $handle => $title) {
+        // Create each collection that does not exist yet, the quizzes only while that feature is on
+        $collections = Structure::COLLECTIONS + (Quizzes::enabled() ? [Quizzes::COLLECTION => Quizzes::TITLE] : []);
+        foreach ($collections as $handle => $title) {
             if (Collection::findByHandle($handle) !== null) {
                 $this->line("Exists: {$handle}");
 

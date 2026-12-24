@@ -17,6 +17,7 @@ use UAMSWeb\Aether\Lms\Enrollment\CourseAccess;
 use UAMSWeb\Aether\Lms\Enrollment\EnrollController;
 use UAMSWeb\Aether\Lms\Enrollment\EnrollmentGuard;
 use UAMSWeb\Aether\Lms\Enrollment\ForgetCachedCourseContent;
+use UAMSWeb\Aether\Lms\Quizzes\Quizzes;
 use UAMSWeb\Aether\Lms\Structure\Structure;
 use UAMSWeb\Aether\Lms\Tags\LmsEnroll;
 
@@ -107,6 +108,9 @@ class ServiceProvider extends AddonServiceProvider
     {
         // Serve the course, lesson and topic blueprints, unless the structure feature is off
         Structure::registerBlueprints();
+
+        // Serve the quiz blueprint, unless the quizzes or structure feature is off
+        Quizzes::registerBlueprints();
 
         // Offer the learner record tables to the host's `php artisan migrate`, whatever the feature switches say,
         // so turning a feature off never leaves its data without a schema
