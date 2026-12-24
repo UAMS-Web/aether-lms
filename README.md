@@ -95,7 +95,7 @@ It shows a signed-in user an enroll button for a `free` course, and a visitor a 
 
 ### Enrolling a user group
 
-A course's **User groups** field enrolls every member of the Statamic user groups it names in a `free` or `closed` course, including members added later. A member opens the course's lessons and topics without enrolling, and the add-on records their enrollment the first time they do. An enrollment recorded that way lasts only while the user stays in one of the course's groups: removing them from the group, removing the group from the course or deleting the group ends their access, and keeps their enrollment, completions and quiz attempts. A member who enrolls themselves in a `free` course keeps that enrollment after leaving the group.
+A course's **User groups** field enrolls every member of the Statamic user groups it names in a `free` or `closed` course, including members added later. A member opens the course's lessons and topics without enrolling, and the add-on records their enrollment the first time they open one, complete one or submit one of its quizzes. An enrollment recorded that way lasts only while the user stays in one of the course's groups: removing them from the group, removing the group from the course or deleting the group ends their access, and keeps their enrollment, completions and quiz attempts. A member who enrolls themselves in a `free` course keeps that enrollment after leaving the group.
 
 Members who have not opened a lesson have no enrollment recorded yet. To record one for every current member, for reports that read them, run:
 

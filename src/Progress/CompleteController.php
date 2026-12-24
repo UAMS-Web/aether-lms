@@ -112,7 +112,8 @@ final readonly class CompleteController
             return redirect($back)->with(self::refusalKey($id), $refusal);
         }
 
-        // Record it, completing the course with its last lesson
+        // Record it, and a group member's enrollment the course's completion needs, completing the course with its last lesson
+        $this->access->recordGroupEnrollment($user, $course);
         $this->progress->complete(CourseAccess::userId($user), $target, $course);
 
         return redirect($back);

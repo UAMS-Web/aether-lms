@@ -7,12 +7,16 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Testing\PendingCommand;
 use Statamic\Contracts\Auth\UserGroup as UserGroupContract;
+use Statamic\Entries\Collection as StatamicCollection;
 use Statamic\Entries\Entry;
+use Statamic\Facades\Collection;
 use Statamic\Facades\Entry as Entries;
 use Statamic\Facades\User;
 use Statamic\Facades\UserGroup;
 use UAMSWeb\Aether\Lms\Enrollment\CourseAccess;
+use UAMSWeb\Aether\Lms\Events\CourseCompleted;
 use UAMSWeb\Aether\Lms\Events\LearnerEnrolled;
+use UAMSWeb\Aether\Lms\Quizzes\Quizzes;
 use UAMSWeb\Aether\Lms\Records\Completion;
 use UAMSWeb\Aether\Lms\Records\Enrollment;
 use UAMSWeb\Aether\Lms\Records\LearnerRecords;
@@ -226,4 +230,36 @@ it('records no enrollment for staff who open a group course without being member
 
     $this->get('/lms_lessons/closed-lesson')->assertOk();
     expect(groupRows())->toBe([]);
+});
+
+it("completes a group member's course from the completion route without a lesson page", function (): void {
+    Event::fake([CourseCompleted::class]);
+    $this->actingAs(groupMember('member', 'cohort'));
+
+    // Complete the only lesson without opening it
+    $this->from('/lms_courses/closed')->post('/!/aether-lms/complete/closed-lesson')->assertRedirect('/lms_courses/closed');
+
+    // The enrollment is written through the group and completed with the course
+    expect(groupRows())->toBe(['member:closed:group'])
+        ->and(Enrollment::query()->where('user_id', 'member')->value('completed_at'))->not->toBeNull();
+    Event::assertDispatchedTimes(CourseCompleted::class, 1);
+});
+
+it("completes a group member's course from a passed quiz without a lesson page", function (): void {
+    Event::fake([CourseCompleted::class]);
+    mustBe(StatamicCollection::class, Collection::make(Quizzes::COLLECTION), 'quiz collection')->save();
+    outlineEntry(Quizzes::COLLECTION, 'check', ['title' => 'Check', 'owner' => 'closed-lesson', 'pass_percent' => 80, 'questions' => [
+        ['id' => 'q1', 'type' => 'choice', 'enabled' => true, 'question' => 'Pick', 'question_fieldtype' => 'radio', 'weighted_score_query' => false, 'options' => [
+            ['id' => 'a', 'is_correct' => true, 'label' => 'Right'],
+            ['id' => 'b', 'is_correct' => false, 'label' => 'Wrong'],
+        ]],
+    ]]);
+    $this->actingAs(groupMember('member', 'cohort'));
+
+    // Pass the lesson's quiz from the course page
+    $this->from('/lms_courses/closed')->post('/!/aether-lms/quiz/check', ['q1' => 'Right'])->assertRedirect('/lms_courses/closed');
+
+    expect(groupRows())->toBe(['member:closed:group'])
+        ->and(Enrollment::query()->where('user_id', 'member')->value('completed_at'))->not->toBeNull();
+    Event::assertDispatchedTimes(CourseCompleted::class, 1);
 });

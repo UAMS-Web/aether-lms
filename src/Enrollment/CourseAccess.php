@@ -166,6 +166,24 @@ final readonly class CourseAccess
     }
 
     /**
+     * Record a group member's enrollment in a course, the first time they act in it.
+     *
+     * A member is enrolled without a row until then, so the row is written when
+     * they open a lesson or topic, complete one, or submit a quiz: whichever comes
+     * first. Completing the course needs the row.
+     *
+     * @param  ?User  $user  The signed-in user, or null for a visitor.
+     * @param  Entry  $course  A course entry.
+     * @return bool True when this call wrote the row.
+     */
+    public function recordGroupEnrollment(?User $user, Entry $course): bool
+    {
+        return $user instanceof User
+            && $this->inGroup($user, $course)
+            && $this->records->enrollThroughGroup(self::userId($user), self::entryId(self::origin($course)));
+    }
+
+    /**
      * The user groups a course enrolls.
      *
      * @param  Entry  $course  A course entry, or one of its localizations.

@@ -196,6 +196,12 @@ final readonly class QuizTaking
                 return ['refusal' => $refusal, 'attempt' => null, 'score' => null];
             }
 
+            // Record a group member's enrollment first, so a pass that completes the course finds it
+            $course = $this->courseOf($quiz);
+            if ($course instanceof Entry) {
+                $this->access->recordGroupEnrollment($user, $course);
+            }
+
             // Score the answers and record the attempt; a pending one is not a pass until reviewed
             $score = $this->scoring->score($quiz, $answers);
             $attempt = $this->records->recordAttempt(
