@@ -11,9 +11,9 @@ inputs:
     required: false
     default: none
   extensions:
-    description: The PHP extensions to enable, as shivammathur/setup-php names them, separated by commas. The default is the set a Windows leg is missing and a locked package requires (`fileinfo`, `gd`, `zip`); a Linux or macOS runner already has them. Add one a package needs by listing it after these, as in `fileinfo, gd, zip, intl`.
+    description: The PHP extensions to enable, as shivammathur/setup-php names them, separated by commas. The default is the set a Windows leg is missing and the add-on needs (`fileinfo`, `gd`, `zip` for locked packages, `pdo_sqlite` for the learner record tests); a Linux or macOS runner already has them. Add one a package needs by listing it after these, as in `fileinfo, gd, zip, pdo_sqlite, intl`.
     required: false
-    default: fileinfo, gd, zip
+    default: fileinfo, gd, zip, pdo_sqlite
 
 runs:
   using: composite
@@ -25,7 +25,8 @@ runs:
         coverage: ${{ inputs.coverage }}
         # Composer checks the lock against the installed extensions, and the Windows runner image of
         # setup-php enables neither of two the lock needs: league/flysystem-local needs ext-fileinfo,
-        # and the spreadsheet library uams-web/aether-enums pulls in needs ext-gd.
+        # and the spreadsheet library uams-web/aether-enums pulls in needs ext-gd. The learner record tests
+        # need pdo_sqlite, the in-memory database Testbench gives them when no other is named.
         extensions: ${{ inputs.extensions }}
         tools: composer:v2
 
