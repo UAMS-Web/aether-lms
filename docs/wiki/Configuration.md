@@ -30,6 +30,13 @@ Each switch is on by default, and a switch missing from a published copy counts 
 | `progress.completions_per_minute` | `AETHER_LMS_COMPLETIONS` | `30` | Requests to mark a lesson or topic complete, a minute per user. |
 | `certificates.requests_per_minute` | `AETHER_LMS_CERTIFICATE_REQUESTS` | `30` | Certificate verification and download requests a minute, per user, or per address for a visitor. |
 
+## Views
+
+| Key | Environment variable | Default | Effect |
+| --- | --- | --- | --- |
+| `views.stylesheet` | `AETHER_LMS_STYLESHEET` | `true` | Whether the add-on's page templates link its stylesheet. Turn it off when the site builds `resources/css/lms.css` into its own styles. |
+| `views.layout` | `AETHER_LMS_LAYOUT` | `layout` | The site layout the locked and not-enrolled pages are drawn in. Where the site has no view of that name, each page is drawn as a document of its own. |
+
 ## Certificates
 
 | Key | Environment variable | Default | Effect |

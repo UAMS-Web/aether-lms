@@ -16,6 +16,8 @@ use UAMSWeb\Aether\Lms\Structure\Structure;
 /**
  * Creates the course, lesson, topic, quiz and certificate collections in the host's content.
  *
+ * The course, lesson and topic collections it creates use the add-on's own
+ * templates (`aether-lms::course`, `aether-lms::lesson`, `aether-lms::topic`).
  * A collection that already exists is left as it is, so the command can be run
  * again after an upgrade.
  */
@@ -50,6 +52,10 @@ final class InstallCollections extends Command
 
             $collection = Collection::make($handle);
             $collection->title($title);
+            if (isset(Structure::TEMPLATES[$handle])) {
+                $collection->template(Structure::TEMPLATES[$handle]);
+            }
+
             $collection->save();
             $this->info("Created: {$handle}");
         }

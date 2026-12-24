@@ -41,8 +41,10 @@ use UAMSWeb\Aether\Lms\Tags\LmsCourseList;
 use UAMSWeb\Aether\Lms\Tags\LmsCourseProgress;
 use UAMSWeb\Aether\Lms\Tags\LmsDashboard;
 use UAMSWeb\Aether\Lms\Tags\LmsEnroll;
+use UAMSWeb\Aether\Lms\Tags\LmsOutline;
 use UAMSWeb\Aether\Lms\Tags\LmsProgress;
 use UAMSWeb\Aether\Lms\Tags\LmsQuiz;
+use UAMSWeb\Aether\Lms\Tags\LmsStyles;
 use UAMSWeb\Aether\PageBuilder\BlockRegistry;
 
 /**
@@ -98,8 +100,10 @@ class ServiceProvider extends AddonServiceProvider
         LmsCourseProgress::class,
         LmsDashboard::class,
         LmsEnroll::class,
+        LmsOutline::class,
         LmsProgress::class,
         LmsQuiz::class,
+        LmsStyles::class,
     ];
 
     /**
@@ -180,6 +184,9 @@ class ServiceProvider extends AddonServiceProvider
 
         // Offer the course list and course progress blocks to the page builder, unless the blocks or structure feature is off
         CourseBlocks::register($this->app->make(BlockRegistry::class));
+
+        // Let `php artisan vendor:publish --tag=aether-lms-views` copy the views to where a site's copy replaces the add-on's
+        $this->publishes([__DIR__.'/../resources/views' => resource_path('views/vendor/aether-lms')], 'aether-lms-views');
 
         // Offer the learner record tables to the host's `php artisan migrate`, whatever the feature switches say,
         // so turning a feature off never leaves its data without a schema

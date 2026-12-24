@@ -1,0 +1,26 @@
+{{# The course page: its summary, the learner's progress and enroll control, its lessons with completion marks, and the quizzes the course owns. A site overrides it at resources/views/vendor/aether-lms/course.antlers.html. #}}
+{{ lms_styles }}
+<article class="lms lms-course container py-4">
+    <h1>{{ title | sanitize }}</h1>
+    {{ if summary }}
+        <p class="lead">{{ summary | sanitize | nl2br }}</p>
+    {{ /if }}
+    {{ lms_progress }}
+        {{ if total > 0 }}
+            <p class="mb-1">{{ completed }} of {{ total }} lessons complete</p>
+            <progress class="mb-3" max="100" value="{{ percent | round }}" aria-label="Course progress">{{ percent | round }}%</progress>
+        {{ /if }}
+    {{ /lms_progress }}
+    {{ lms_enroll }}
+    {{ lms_outline }}
+        <h2 class="h4 mt-4">Lessons</h2>
+        {{ if lessons }}
+            {{ partial:aether-lms::outline }}
+        {{ else }}
+            <p>This course has no lessons yet.</p>
+        {{ /if }}
+        {{ quizzes }}
+            {{ lms_quiz :quiz="quiz_id" }}
+        {{ /quizzes }}
+    {{ /lms_outline }}
+</article>

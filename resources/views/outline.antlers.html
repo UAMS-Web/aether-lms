@@ -1,0 +1,31 @@
+{{# A course's lessons and their topics, with the learner's marks, as the lms_outline tag gives them. A site overrides it at resources/views/vendor/aether-lms/outline.antlers.html. #}}
+<ol class="lms-outline__lessons">
+    {{ lessons }}
+        <li class="lms-outline__lesson">
+            <div class="lms-outline__item{{ if completed }} lms-outline__item--completed{{ elseif locked }} lms-outline__item--locked{{ /if }}{{ if current }} lms-outline__item--current{{ /if }}">
+                <span class="lms-outline__mark" aria-hidden="true">{{ if completed }}&#10003;{{ elseif locked }}&#8856;{{ else }}&#9675;{{ /if }}</span>
+                {{ if url }}
+                    <a href="{{ url | sanitize }}"{{ if current }} aria-current="page"{{ /if }}>{{ title | sanitize }}</a>
+                {{ else }}
+                    <span>{{ title | sanitize }}</span>
+                {{ /if }}
+                <span class="sr-only">{{ if completed }}(complete){{ elseif locked }}(locked: finish the lessons before it first){{ else }}(not complete){{ /if }}</span>
+            </div>
+            {{ if topics }}
+                <ul class="lms-outline__topics">
+                    {{ topics }}
+                        <li class="lms-outline__item{{ if completed }} lms-outline__item--completed{{ elseif locked }} lms-outline__item--locked{{ /if }}{{ if current }} lms-outline__item--current{{ /if }}">
+                            <span class="lms-outline__mark" aria-hidden="true">{{ if completed }}&#10003;{{ elseif locked }}&#8856;{{ else }}&#9675;{{ /if }}</span>
+                            {{ if url }}
+                                <a href="{{ url | sanitize }}"{{ if current }} aria-current="page"{{ /if }}>{{ title | sanitize }}</a>
+                            {{ else }}
+                                <span>{{ title | sanitize }}</span>
+                            {{ /if }}
+                            <span class="sr-only">{{ if completed }}(complete){{ elseif locked }}(locked: finish the lessons before its lesson first){{ else }}(not complete){{ /if }}</span>
+                        </li>
+                    {{ /topics }}
+                </ul>
+            {{ /if }}
+        </li>
+    {{ /lessons }}
+</ol>

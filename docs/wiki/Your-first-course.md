@@ -13,29 +13,21 @@ The first command prints `Created: lms_courses`, `Created: lms_lessons`, `Create
 
 **Note:** on Statamic 6.43 or 6.44 the Control Panel cannot read the add-on's blueprints until the site applies a patch. See [the troubleshooting entry](Troubleshooting.md#a-courses-entry-form-has-no-fields-or-the-blueprint-is-not-found).
 
-## 2. Give the collections a route and a template
+## 2. Give the collections a route
 
-In the Control Panel, open each of **Courses** and **Lessons** under *Collections*, choose *Configure*, and set a route and a template, for example `/courses/{slug}` with the template `lms_course`, and `/lessons/{slug}` with `lms_lesson`. The add-on serves the blueprints but leaves the URLs and the templates to the site.
+In the Control Panel, open each of **Courses**, **Lessons** and **Topics** under *Collections*, choose *Configure*, and set a route, for example `/courses/{slug}`, `/lessons/{slug}` and `/topics/{slug}`. The add-on serves the blueprints but leaves the URLs to the site.
 
-## 3. Put the controls in the templates
+The install command set each collection's template to the add-on's own: `aether-lms::course`, `aether-lms::lesson` and `aether-lms::topic`. They draw inside the site's layout, with one `h1`. The course page shows the summary, the learner's progress, the enroll control and the lessons with a mark for each one complete or locked; a lesson or topic page shows the way back to its course, its content, its quizzes, the control that marks it complete, and links to the previous and next lessons or topics.
 
-In `resources/views/lms_course.antlers.html`:
+## 3. Restyle or replace the templates (optional)
 
-```antlers
-<h1>{{ title }}</h1>
-{{ summary }}
-{{ lms_enroll }}
+The templates link the add-on's small stylesheet, which reads the site's Bootstrap theme variables and draws a keyboard focus ring on every link and button. To change a template, copy it into the site:
+
+```bash
+php artisan vendor:publish --tag=aether-lms-views
 ```
 
-In `resources/views/lms_lesson.antlers.html`:
-
-```antlers
-<h1>{{ title }}</h1>
-<p>{{ lms_progress }}% of the course complete</p>
-{{ lms_complete }}
-```
-
-[Tags](Tags.md) lists everything each tag can show.
+A view in `resources/views/vendor/aether-lms/` replaces the add-on's view of the same name; delete the copies you do not change, so later releases still reach them. A collection whose template was set before this release keeps it: set it to the add-on's template under *Configure* to use these pages. **Note:** in v0.1.0 the `locked` and `not-enrolled` views were whole documents; they are now the content of a page the add-on wraps in the site's layout, so a copy made from v0.1.0 has to drop its `<html>`, `<head>` and `<body>`. [Tags](Tags.md) lists `lms_outline` and `lms_styles`, which the templates are built from, and every other tag.
 
 ## 4. Create a course and its lessons
 
@@ -49,8 +41,8 @@ A lesson saved without a course fails validation, and so does a course that list
 
 1. Sign out of the Control Panel, or use a private window, and open `/lessons/welcome`. A page explains that the course takes enrollment, with a 403 status.
 2. Sign in as an ordinary front-end user and open `/courses/getting-started`. The page shows an **Enroll in Getting started** button. Press it.
-3. Open `/lessons/welcome`. The lesson shows `0% of the course complete` and a **Mark this lesson complete** button. Press it: the page says `You have completed this lesson.` and shows `50%`.
-4. Complete `Next steps` the same way. Progress reads `100%`, and the learner's enrollment is marked complete.
+3. Open `/lessons/welcome`. The lesson shows a **Mark this lesson complete** button and a link to the next lesson. Press it: the page says `You have completed this lesson.`, and the course page reads `1 of 2 lessons complete`.
+4. Complete `Next steps` the same way. The course page reads `2 of 2 lessons complete`, and the learner's enrollment is marked complete.
 
 ## Go further
 

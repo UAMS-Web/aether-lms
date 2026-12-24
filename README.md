@@ -37,6 +37,10 @@ The command also creates `lms_quizzes` (see [Quizzes](#quizzes)) while `features
 
 Statamic 6.43 and 6.44 cannot read a collection blueprint served from an add-on, so a site on either release applies `statamic-blueprint-namespace-slash.patch` from [`uams-web/patches-statamic-cms`](https://github.com/UAMS-Web/patches-statamic-cms). Statamic 6.45.0 carries the fix.
 
+## Course views
+
+The add-on ships Antlers templates for the three collections, `aether-lms::course`, `aether-lms::lesson` and `aether-lms::topic`, which the install command sets on the collections it creates. They draw inside the site's layout with one `h1`: the course page shows its summary, the learner's progress, the enroll control and the lessons with their completion marks; a lesson or topic page shows the way back to its course, its content, its quizzes, the control that marks it complete, and the previous and next lessons or topics. The locked and not-enrolled pages are drawn in the layout `views.layout` names, or as a document of their own where the site has none, and each names what the learner should do. A small stylesheet, linked by `{{ lms_styles }}`, reads the site's Bootstrap theme variables and draws a visible keyboard focus ring on every link, button and field. `php artisan vendor:publish --tag=aether-lms-views` copies the views to `resources/views/vendor/aether-lms/`, where a site's copy replaces the add-on's. The [Tags](https://github.com/UAMS-Web/aether-lms/wiki/Tags#lms_outline) page lists `lms_outline` and `lms_styles`.
+
 ## Quizzes
 
 The add-on serves the blueprint of a fourth collection, `lms_quizzes`, while both `features.structure` and `features.quizzes` are on. A quiz belongs to one course, lesson or topic (required), has a pass mark as a percentage (required), an optional attempt limit, optional letter grades and its questions. A choice question is answered with one answer (radio buttons or a drop-down list) or several (checkboxes), optionally with weighted answers, each of which then needs a weight, and must mark exactly one correct answer, or at least one for checkboxes. A free-text question is answered in words.

@@ -50,13 +50,24 @@
         <form method="POST" action="{{ $submit_url }}" class="lms-quiz__form">
             @csrf
             @foreach ($questions as $question)
-                <fieldset class="lms-quiz__question" data-type="{{ $question['type'] }}">
-                    <legend class="lms-quiz__question-text">{{ $question['question'] }}</legend>
-                    {!! $question['field'] !!}
-                    @if ($question['error'])
-                        <p class="lms-quiz__error" role="alert">{{ $question['error'] }}</p>
-                    @endif
-                </fieldset>
+                {{-- A choice question groups its options under a legend; a written one labels its single field --}}
+                @if ($question['type'] === 'choice')
+                    <fieldset class="lms-quiz__question" data-type="{{ $question['type'] }}">
+                        <legend class="lms-quiz__question-text">{{ $question['question'] }}</legend>
+                        {!! $question['field'] !!}
+                        @if ($question['error'])
+                            <p class="lms-quiz__error" id="{{ $question['id'] }}-error" role="alert">{{ $question['error'] }}</p>
+                        @endif
+                    </fieldset>
+                @else
+                    <div class="lms-quiz__question" data-type="{{ $question['type'] }}">
+                        <label class="lms-quiz__question-text" for="{{ $question['id'] }}">{{ $question['question'] }}</label>
+                        {!! $question['field'] !!}
+                        @if ($question['error'])
+                            <p class="lms-quiz__error" id="{{ $question['id'] }}-error" role="alert">{{ $question['error'] }}</p>
+                        @endif
+                    </div>
+                @endif
             @endforeach
             <button type="submit">Submit answers</button>
         </form>

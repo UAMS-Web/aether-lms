@@ -16,6 +16,7 @@ use UAMSWeb\Aether\Lms\Features;
 use UAMSWeb\Aether\Lms\Progress\Progress;
 use UAMSWeb\Aether\Lms\Structure\CourseOutline;
 use UAMSWeb\Aether\Lms\Structure\Structure;
+use UAMSWeb\Aether\Lms\Views\PageView;
 
 /**
  * Refuses a lesson or topic page to a user who may not view its course, before
@@ -144,7 +145,7 @@ final readonly class EnrollmentGuard
 
         // Show the explanation to anyone who may not view the content
         if (! $this->access->canView($user, $course)) {
-            return self::private(response()->view('aether-lms::not-enrolled', $this->state->for($course, $user) + ['page_title' => self::title($entry)], 403));
+            return self::private(PageView::notEnrolled($this->state->for($course, $user) + ['page_title' => self::title($entry)]));
         }
 
         // Record a group member's enrollment the first time they open the course's content
@@ -174,7 +175,7 @@ final readonly class EnrollmentGuard
 
         $courseUrl = CourseAccess::url(CourseAccess::inSite($course, $entry));
 
-        return response()->view('aether-lms::locked', [
+        return PageView::response('locked', [
             'page_title' => self::title($entry),
             'course_title' => self::title($course),
             'course_url' => $courseUrl,
@@ -182,7 +183,7 @@ final readonly class EnrollmentGuard
             'locked_by_url' => CourseAccess::url(CourseAccess::inSite($blocker, $entry)),
             'signed_in' => $user instanceof UserContract,
             'login_url' => EnrollmentState::loginUrl(CourseAccess::url($entry)),
-        ], 403);
+        ], self::title($entry).': not open yet', 403);
     }
 
     /**

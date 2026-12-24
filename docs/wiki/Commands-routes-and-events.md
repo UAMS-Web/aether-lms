@@ -22,6 +22,7 @@ The certificate routes are read with `GET`, so they carry no CSRF token; both sh
 
 | Route | Who | Does |
 | --- | --- | --- |
+| `GET /!/aether-lms/assets/lms.css` | Anyone | Sends the add-on's front-end stylesheet. With the current `v` value, as `lms_styles` links it, the response is cached for a year. |
 | `GET /!/aether-lms/certificates/{code}` | Anyone | Says whether the code is valid, with the course and the completion date and nothing about the learner. An unknown code answers 404. |
 | `GET /!/aether-lms/certificates/{code}/download` | The certificate's learner, and staff | Sends the PDF, rendering and storing it on the first download. Anyone else gets 403; a render that fails answers 503. |
 

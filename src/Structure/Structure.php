@@ -34,6 +34,15 @@ final class Structure
     public const string TOPICS = 'lms_topics';
 
     /**
+     * The template each collection's entries render, which the install command sets on a collection it creates.
+     */
+    public const array TEMPLATES = [
+        self::COURSES => 'aether-lms::course',
+        self::LESSONS => 'aether-lms::lesson',
+        self::TOPICS => 'aether-lms::topic',
+    ];
+
+    /**
      * Each collection's handle and the title it is created with.
      */
     public const array COLLECTIONS = [
