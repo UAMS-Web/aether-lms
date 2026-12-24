@@ -4,27 +4,71 @@ declare(strict_types=1);
 
 /*
 |--------------------------------------------------------------------------
-| Add-on configuration
+| Aether LMS
 |--------------------------------------------------------------------------
 |
 | Statamic merges this file into the application's config under the add-on's
 | handle (the package name without its vendor: `aether-lms`), so
-| `config('aether-lms.some_key')` reads it. The host publishes it
-| to its own `config/` directory with:
+| `config('aether-lms.features.quizzes')` reads it. The host publishes it to
+| its own `config/` directory with:
 |
 |     php artisan vendor:publish --tag=aether-lms-config
-|
-| Rename this file to `config/<handle>.php` when the package is renamed. Delete
-| it, and the config test in `tests/Integration/ServiceProviderTest.php`, if the
-| add-on has no settings.
-|
-| Give every setting a comment saying what it does and which values it takes,
-| and a default that is safe to leave unset.
 |
 */
 
 return [
 
-    // 'some_key' => 'default',
+    /*
+    |--------------------------------------------------------------------------
+    | Features
+    |--------------------------------------------------------------------------
+    |
+    | One switch per feature, each on by default. Turning one off disables
+    | that feature alone. A switch missing from a published copy of this file
+    | counts as on. No feature is built yet: each switch names the ticket that
+    | builds what it turns off.
+    |
+    | structure     Course, lesson and topic collections and their
+    |               blueprints (#5).
+    |
+    | quizzes       Quiz entries scored by aether-form-settings, and quiz
+    |               attempts (#6, #10).
+    |
+    | enrollment    Enrolling a signed-in user in a course according to its
+    |               access mode (#8).
+    |
+    | progress      Lesson completion and gating the next lesson on a passed
+    |               quiz (#9).
+    |
+    | certificates  Issuing a certificate when a learner completes a course
+    |               (#12).
+    |
+    | dashboard     The learner dashboard of enrolled courses, progress and
+    |               certificates (#13).
+    |
+    | groups        Enrolling a cohort through a Statamic user group (#14).
+    |
+    | reporting     Staff reporting on enrollment, progress and quiz results
+    |               (#15).
+    |
+    | blocks        Course list and course progress blocks for the page
+    |               builder (#16).
+    |
+    | Each takes true or false, and reads the environment variable named
+    | beside it.
+    |
+    */
+
+    'features' => [
+        'structure' => (bool) env('AETHER_LMS_STRUCTURE', true),
+        'quizzes' => (bool) env('AETHER_LMS_QUIZZES', true),
+        'enrollment' => (bool) env('AETHER_LMS_ENROLLMENT', true),
+        'progress' => (bool) env('AETHER_LMS_PROGRESS', true),
+        'certificates' => (bool) env('AETHER_LMS_CERTIFICATES', true),
+        'dashboard' => (bool) env('AETHER_LMS_DASHBOARD', true),
+        'groups' => (bool) env('AETHER_LMS_GROUPS', true),
+        'reporting' => (bool) env('AETHER_LMS_REPORTING', true),
+        'blocks' => (bool) env('AETHER_LMS_BLOCKS', true),
+    ],
 
 ];

@@ -2,12 +2,13 @@
 
 A Statamic add-on for courses, lessons, topics and quizzes: it enrolls users, records their progress and quiz attempts, and issues certificates. It is the Statamic replacement for LearnDash on UAMS sites, tracked by [`UAMS-Web/aether-lms#18`](https://github.com/UAMS-Web/aether-lms/issues/18).
 
-The add-on is at its starting point: it holds the service provider and an empty configuration file, and the features are planned in this repository's issues.
+The add-on is at its starting point: it holds the service provider and a configuration file with one switch per planned feature, and the features themselves are planned in this repository's issues.
 
 ## Requirements
 
 - PHP 8.4 or later
 - Statamic 6.43.2 or later
+- [`uams-web/aether-form-settings`](https://github.com/UAMS-Web/aether-form-settings) 0.7.1 or later, for quiz scoring, and [`uams-web/aether-page-builder`](https://github.com/UAMS-Web/aether-page-builder) 0.9.1 or later, for the course blocks; Composer installs both
 
 ## Installation
 
@@ -15,7 +16,7 @@ The add-on is at its starting point: it holds the service provider and an empty 
 composer require uams-web/aether-lms
 ```
 
-Statamic discovers the service provider through `extra.laravel.providers` in `composer.json`, so there is nothing to register by hand. To change the add-on's settings, publish its configuration to the host's `config/` directory:
+Statamic discovers the service provider through `extra.laravel.providers` in `composer.json`, so there is nothing to register by hand. To change the add-on's settings, publish its configuration to the host's `config/` directory, where each feature has a switch that is on by default:
 
 ```bash
 php artisan vendor:publish --tag=aether-lms-config
