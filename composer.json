@@ -34,7 +34,9 @@
         },
         "files": [
             "tests/Support/TypeNarrowing.php",
-            "tests/Support/ContentDirectory.php"
+            "tests/Support/ContentDirectory.php",
+            "tests/Support/CourseOutline.php",
+            "tests/Support/ControlPanel.php"
         ]
     },
     "extra": {
