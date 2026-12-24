@@ -36,6 +36,25 @@ The command creates only the collections that are missing and leaves an existing
 
 Statamic 6.43 and 6.44 cannot read a collection blueprint served from an add-on, so a site on either release applies `statamic-blueprint-namespace-slash.patch` from [`uams-web/patches-statamic-cms`](https://github.com/UAMS-Web/patches-statamic-cms). Statamic 6.45.0 carries the fix.
 
+## Learner records
+
+Enrollments, completed lessons and topics, and quiz attempts live in three database tables: `lms_enrollments`, `lms_progress` and `lms_quiz_attempts`. Create them with the host's own migrations:
+
+```bash
+php artisan migrate
+```
+
+Every read and write goes through `UAMSWeb\Aether\Lms\Records\LearnerRecords`. Enrolling a learner in a course, completing a lesson or topic, and completing a course each happen once: repeating one leaves one row and fires no second event. A learner and an entry are stored by their Statamic ids. The add-on fires these events, which a site can listen for:
+
+| Event | Fired when |
+| --- | --- |
+| `UAMSWeb\Aether\Lms\Events\LearnerEnrolled` | a learner is enrolled in a course for the first time |
+| `UAMSWeb\Aether\Lms\Events\LessonCompleted` | a learner completes a lesson or topic for the first time |
+| `UAMSWeb\Aether\Lms\Events\QuizPassed` | a quiz attempt passes and no answer waits on review |
+| `UAMSWeb\Aether\Lms\Events\CourseCompleted` | a learner's enrollment in a course is completed for the first time |
+
+The tables are tested on SQLite, MySQL and PostgreSQL.
+
 ## License
 
 MIT. See [`LICENSE`](LICENSE).
