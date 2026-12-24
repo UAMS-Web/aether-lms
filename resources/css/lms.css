@@ -1,0 +1,124 @@
+/*
+ * Aether LMS front-end styles: the course, lesson, quiz and learner views.
+ *
+ * Written for a Bootstrap 4 host. The views carry Bootstrap's utility classes for
+ * spacing and layout, so this file holds only what those classes cannot say, and
+ * it reads the host's theme variables (--primary, --success, --gray, and
+ * --uams-focus-ring for the focus ring), each with a fallback for a host that
+ * defines none. Every rule is scoped to `.lms`, the class each view's root carries.
+ *
+ * The keyboard focus rule comes last on purpose: no rule after it may set
+ * `outline` or `box-shadow` on a control, so nothing in this file removes the ring.
+ */
+
+/* Lesson lists on the course page */
+.lms .lms-outline__lessons,
+.lms .lms-outline__topics {
+    list-style: none;
+    padding-left: 0;
+}
+
+.lms .lms-outline__topics {
+    margin: 0.25rem 0 0.5rem 1.75rem;
+}
+
+.lms .lms-outline__item {
+    display: flex;
+    align-items: baseline;
+    gap: 0.5rem;
+    padding: 0.25rem 0;
+}
+
+.lms .lms-outline__mark {
+    flex: 0 0 1.25rem;
+    font-weight: 700;
+    text-align: center;
+}
+
+.lms .lms-outline__item--completed > .lms-outline__mark {
+    color: var(--success, #1b7d3d);
+}
+
+.lms .lms-outline__item--locked {
+    color: var(--gray, #767475);
+}
+
+.lms .lms-outline__item--current > a {
+    font-weight: 700;
+}
+
+/* Progress */
+.lms progress {
+    width: 100%;
+    max-width: 24rem;
+    height: 0.75rem;
+    accent-color: var(--primary, #9d2235);
+}
+
+/* Previous and next links on a lesson or topic */
+.lms .lms-nav {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 1rem;
+    margin-top: 2rem;
+    padding-top: 1rem;
+    border-top: 1px solid var(--gray, #767475);
+}
+
+.lms .lms-nav__next {
+    margin-left: auto;
+    text-align: right;
+}
+
+/* Quiz */
+.lms .lms-quiz__question {
+    margin-bottom: 1.5rem;
+    border: 0;
+    padding: 0;
+}
+
+.lms .lms-quiz__question-text {
+    display: block;
+    font-size: 1rem;
+    font-weight: 700;
+}
+
+.lms .lms-quiz__error {
+    color: var(--danger, #c61029);
+}
+
+.lms .lms-quiz__result {
+    margin-bottom: 1.5rem;
+    padding: 1rem;
+    border-left: 0.25rem solid var(--primary, #9d2235);
+}
+
+.lms .lms-quiz__result[data-status="passed"] {
+    border-left-color: var(--success, #1b7d3d);
+}
+
+/* Explanations shown in place of a lesson */
+.lms.lms-locked,
+.lms.lms-not-enrolled {
+    max-width: 48rem;
+}
+
+/* Text kept for screen readers alone, for a host without Bootstrap's own class */
+.lms .sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
+}
+
+/* Keyboard focus ring on every control (WCAG 2.4.7), the host's own: keep this rule last */
+.lms :is(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
+    outline: 2px solid var(--uams-focus-ring, #22739d);
+    outline-offset: 2px;
+}

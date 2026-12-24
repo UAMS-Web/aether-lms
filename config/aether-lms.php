@@ -123,6 +123,26 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Views
+    |--------------------------------------------------------------------------
+    |
+    | stylesheet  Whether the add-on's page views link its stylesheet, served at
+    |             /!/aether-lms/assets/lms.css. Set it to false when the site
+    |             builds resources/css/lms.css into its own styles.
+    |
+    | layout      The site layout the locked and not-enrolled pages are drawn
+    |             in. Where the site has no view of that name, each is drawn as
+    |             a document of its own.
+    |
+    */
+
+    'views' => [
+        'stylesheet' => (bool) env('AETHER_LMS_STYLESHEET', true),
+        'layout' => env('AETHER_LMS_LAYOUT', 'layout'),
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
     | Certificates
     |--------------------------------------------------------------------------
     |

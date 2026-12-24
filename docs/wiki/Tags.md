@@ -94,6 +94,30 @@ The signed-in learner's certificate for a course. Alone it renders the download 
 
 Without a `course` parameter it takes the course of the page it is on: a course, or a lesson or topic of one. It gives `issued`, `code`, `completed_on` (the completion date as the certificate prints it), `download_url` and `verify_url`; all but `issued` are empty when the user has no certificate. A learner who completed the course and has no certificate, because issuing it failed or the template was published later, is issued one when the tag is drawn. It draws nothing while the `certificates` or `structure` switch is off, or when there is no live course. On a lesson or topic page it finds the course through progress, so with the `progress` switch off it needs `course`. See [Issuing certificates](Issuing-certificates.md).
 
+## lms_outline
+
+A course's lessons and topics with the signed-in learner's marks, for a course page. The add-on's `course` template draws it through its `outline` view.
+
+```antlers
+{{ lms_outline }}
+    <ol>
+        {{ lessons }}
+            <li><a href="{{ url | sanitize }}">{{ title | sanitize }}</a>{{ if completed }} (complete){{ elseif locked }} (locked){{ /if }}</li>
+        {{ /lessons }}
+    </ol>
+{{ /lms_outline }}
+```
+
+It takes the course from its `course` parameter, or from the page it is on: a course, or a lesson or topic of one. It gives `course_id`, `course_title`, `course_url`, `lessons` and `quizzes`. Each lesson has `id`, `title`, `url`, `completed`, `locked` (linear progression keeps it closed to this learner), `current` (it is the page being drawn) and `topics`, each topic `id`, `title`, `url`, `completed` and `current`. `quizzes` lists the live quizzes the course owns as `quiz_id`, for `{{ lms_quiz :quiz="quiz_id" }}`. Entries are shown in the page's site where they are live there. A page that renders it is sent uncacheable. It draws nothing while the `structure` switch is off or there is no live course. Print every title and address through `sanitize`: Antlers does not escape on its own.
+
+### lms_outline:nav
+
+The steps around a lesson or topic, for a lesson or topic page: `previous_title`, `previous_url`, `next_title` and `next_url` (the neighboring lessons, or for a topic the neighboring topics of its lesson), `up_title` and `up_url` (the course, or for a topic its lesson), `course_title`, `course_url`, and `quizzes`, the live quizzes the lesson or topic owns. It takes the entry from `entry`, or from the page. It reads only the course structure, so it does not make the page uncacheable.
+
+## lms_styles
+
+A `<link>` to the add-on's stylesheet, served at `/!/aether-lms/assets/lms.css`, written once a page however many of the add-on's views call it. Each of the add-on's page templates calls it. Set `views.stylesheet` to `false` to leave it out, when the site builds `resources/css/lms.css` from the add-on into its own styles. The stylesheet reads the site's `--primary`, `--success`, `--danger`, `--gray` and `--uams-focus-ring` variables, and ends with the rule that draws a 2px focus ring on every link, button and field in the views.
+
 ## lms_dashboard
 
 The signed-in learner's dashboard: the courses they are enrolled in with their progress, the certificates they have earned and their latest quiz attempts. Alone it renders the add-on's view, which a site overrides at `resources/views/vendor/aether-lms/dashboard.antlers.html`; as a pair it gives the values below to the site's own markup.

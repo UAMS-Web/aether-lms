@@ -253,6 +253,13 @@ it('creates the five collections, and leaves them alone on a second run', functi
         expect(Collection::findByHandle($handle)?->title())->toBe($title, $handle)
             ->and(File::exists($this->contentDirectory."/collections/{$handle}.yaml"))->toBeTrue($handle);
     }
+
+    // Expect the course, lesson and topic collections to render the add-on's templates, and the others Statamic's default
+    expect(Collection::findByHandle(Structure::COURSES)?->template())->toBe('aether-lms::course')
+        ->and(Collection::findByHandle(Structure::LESSONS)?->template())->toBe('aether-lms::lesson')
+        ->and(Collection::findByHandle(Structure::TOPICS)?->template())->toBe('aether-lms::topic')
+        ->and(Collection::findByHandle(Quizzes::COLLECTION)?->template())->toBe('default')
+        ->and(Collection::findByHandle(Certificates::COLLECTION)?->template())->toBe('default');
 });
 
 it('leaves out the quiz collection when the quizzes feature is off', function (): void {

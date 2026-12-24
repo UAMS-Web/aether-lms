@@ -260,6 +260,17 @@ it('renders each choice question through the form-settings quiz field, with the 
         ->and($html)->not->toContain('Right is right.');
 });
 
+it("labels a free-text question's field with the question, where a choice question has a legend", function (): void {
+    // Render the open course's quiz, which has both kinds, for a signed-in user
+    $this->actingAs(enrollmentUser('learner'));
+    $html = renderQuizTag('written');
+
+    // Expect the written question's text as the label of its textarea, so it has an accessible name
+    expect($html)->toContain('<label class="lms-quiz__question-text" for="aether-lms-quiz-form-q2-field">Explain why</label>')
+        ->and($html)->toMatch('/<textarea\s+id="aether-lms-quiz-form-q2-field"/')
+        ->and($html)->toContain('<legend class="lms-quiz__question-text">Pick the right one</legend>');
+});
+
 it('sends a page carrying the quiz uncacheable, whatever course it is on and whether enrollment is on', function (bool $enrollment): void {
     // Put the quiz on the open course's lesson, whose page the guard otherwise passes through, and leave the topic without it
     config()->set('aether-lms.features.enrollment', $enrollment);

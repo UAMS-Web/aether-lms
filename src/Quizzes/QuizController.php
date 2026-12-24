@@ -16,6 +16,7 @@ use UAMSWeb\Aether\Forms\Settings\Scoring\Quiz\QuizQuestionResult;
 use UAMSWeb\Aether\Lms\Enrollment\CourseAccess;
 use UAMSWeb\Aether\Lms\Enrollment\EnrollmentState;
 use UAMSWeb\Aether\Lms\Tags\LmsQuiz;
+use UAMSWeb\Aether\Lms\Views\PageView;
 
 /**
  * Scores the signed-in user's answers to a quiz and records the attempt:
@@ -180,7 +181,7 @@ final readonly class QuizController
         // Refuse a user who may not view the course; one at the limit goes back to see why
         $outcome = $this->taking->submit($entry, $user, $answers);
         if ($outcome['refusal'] === QuizTaking::NOT_ENROLLED) {
-            return response()->view('aether-lms::not-enrolled', $this->state->for($course, $user), 403);
+            return PageView::notEnrolled($this->state->for($course, $user));
         }
 
         // Flash the result, or the refusal, for the quiz tag to show

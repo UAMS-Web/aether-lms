@@ -1,0 +1,29 @@
+{{# The lesson page: the way back to its course, its content, the control that marks it complete, the quizzes it owns, and the previous and next lessons. A site overrides it at resources/views/vendor/aether-lms/lesson.antlers.html. #}}
+{{ lms_styles }}
+<article class="lms lms-lesson container py-4">
+    {{ lms_outline:nav }}
+        <p class="mb-2"><a href="{{ course_url | sanitize }}">{{ course_title | sanitize }}</a></p>
+    {{ /lms_outline:nav }}
+    <h1>{{ title | sanitize }}</h1>
+    {{ page_builder scope="block" }}
+        {{ partial src="page_builder/{type}" }}
+    {{ /page_builder }}
+    {{ lms_outline:nav }}
+        {{ quizzes }}
+            {{ lms_quiz :quiz="quiz_id" }}
+        {{ /quizzes }}
+    {{ /lms_outline:nav }}
+    {{ lms_complete }}
+    {{ lms_outline:nav }}
+        {{ if previous_url || next_url }}
+            <nav class="lms-nav" aria-label="Lesson navigation">
+                {{ if previous_url }}
+                    <a class="lms-nav__previous" href="{{ previous_url | sanitize }}"><span aria-hidden="true">&larr;</span> Previous lesson: {{ previous_title | sanitize }}</a>
+                {{ /if }}
+                {{ if next_url }}
+                    <a class="lms-nav__next" href="{{ next_url | sanitize }}">Next lesson: {{ next_title | sanitize }} <span aria-hidden="true">&rarr;</span></a>
+                {{ /if }}
+            </nav>
+        {{ /if }}
+    {{ /lms_outline:nav }}
+</article>

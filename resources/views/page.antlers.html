@@ -1,0 +1,5 @@
+{{# The page the add-on draws by itself, such as the locked or not-enrolled page, inside the site's layout. lms_content is the page's own view, already rendered and escaped. A site overrides it at resources/views/vendor/aether-lms/page.antlers.html. #}}
+{{ lms_styles }}
+<div class="lms lms-page lms-{{ lms_view | sanitize }} container py-4">
+    {{ lms_content }}
+</div>

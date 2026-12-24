@@ -14,6 +14,7 @@ use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 use UAMSWeb\Aether\Lms\Enrollment\CourseAccess;
 use UAMSWeb\Aether\Lms\Enrollment\EnrollmentState;
 use UAMSWeb\Aether\Lms\Quizzes\QuizController;
+use UAMSWeb\Aether\Lms\Views\PageView;
 
 /**
  * Marks a lesson or topic complete for the signed-in user, from the form
@@ -98,7 +99,7 @@ final readonly class CompleteController
 
         // Refuse a user who may not view the course
         if (! $this->access->canView($user, $course)) {
-            return response()->view('aether-lms::not-enrolled', $this->state->for($course, $user), 403);
+            return PageView::notEnrolled($this->state->for($course, $user));
         }
 
         // Refuse what linear progression still locks, and what passing a quiz completes

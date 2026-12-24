@@ -14,6 +14,7 @@ use UAMSWeb\Aether\Lms\Features;
 use UAMSWeb\Aether\Lms\Records\LearnerRecords;
 use UAMSWeb\Aether\Lms\Structure\CourseOutline;
 use UAMSWeb\Aether\Lms\Structure\Structure;
+use UAMSWeb\Aether\Lms\Views\PageView;
 
 /**
  * Enrolls the signed-in user in a course: `POST /!/aether-lms/enroll/{course}`.
@@ -67,7 +68,7 @@ final readonly class EnrollController
         // Refuse a course that does not take self-enrollment, unless it needs none
         $mode = $this->access->mode($entry);
         if ($mode === 'closed') {
-            return response()->view('aether-lms::not-enrolled', $this->state->for($entry, $user), 403);
+            return PageView::notEnrolled($this->state->for($entry, $user));
         }
 
         // Enroll in a free course; an open course needs no enrollment
