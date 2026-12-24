@@ -222,10 +222,9 @@ it('gives the letter grade the percentage meets', function (string $answer, stri
     'none met' => ['Some', ''],
 ]);
 
-it('keys a question saved without a row id by its place, and skips a disabled question', function (): void {
-    // Make a quiz whose first question has no id and whose second is disabled
-    $first = choiceQuestion('q1', 'radio', ['Right' => true, 'Wrong' => false]);
-    unset($first['id']);
+it('keys a question saved with a blank row id by its place, and skips a disabled question', function (): void {
+    // Make a quiz whose first question has a blank id and whose second is disabled
+    $first = ['id' => ''] + choiceQuestion('q1', 'radio', ['Right' => true, 'Wrong' => false]);
     $second = ['enabled' => false] + choiceQuestion('q2', 'radio', ['Right' => true, 'Wrong' => false]);
     $quiz = quizEntry([$first, $second]);
 
@@ -236,6 +235,46 @@ it('keys a question saved without a row id by its place, and skips a disabled qu
     expect(array_keys(QuizScoring::questions($quiz)))->toBe(['question_1'])
         ->and($score->maxScore)->toBe(1.0)
         ->and($score->percent)->toBe(100.0);
+});
+
+it('keys questions by the row id handle the site configures', function (): void {
+    // Configure another row id handle, and store the question's id under it
+    config()->set('statamic.system.row_id_handle', 'row_id');
+    $question = choiceQuestion('q1', 'radio', ['Right' => true, 'Wrong' => false]);
+    unset($question['id']);
+    $quiz = quizEntry([['row_id' => 'q1'] + $question]);
+
+    // Score an answer keyed by that id
+    $score = scoreQuiz($quiz, ['q1' => 'Right']);
+
+    // Expect it found
+    expect($score->percent)->toBe(100.0);
+});
+
+it('passes the answer explanation of a question to the scorer, and none when it is blank', function (string $explanation, ?string $expected): void {
+    // Make a quiz whose question carries an explanation
+    $quiz = quizEntry([['answer_explanation' => $explanation] + choiceQuestion('q1', 'radio', ['Right' => true, 'Wrong' => false])]);
+
+    // Score it
+    $score = scoreQuiz($quiz, ['q1' => 'Wrong']);
+
+    // Expect the explanation on the question's result
+    expect($score->results->questions[0]->explanation ?? null)->toBe($expected);
+})->with([
+    'given' => ['Because it is.', 'Because it is.'],
+    'blank' => ['  ', null],
+]);
+
+it('weighs a question whose weighting toggle is stored as 1, as the scorer reads it', function (): void {
+    // Make a quiz whose weighted question stores its toggle as an integer
+    $quiz = quizEntry([['weighted_score_query' => 1] + choiceQuestion('q1', 'radio', ['Full' => 100.0, 'Half' => 50.0], weighted: true)]);
+
+    // Score the half answer
+    $score = scoreQuiz($quiz, ['q1' => 'Half']);
+
+    // Expect weighted points rather than one for a correct answer
+    expect($score->score)->toBe(50.0)
+        ->and($score->maxScore)->toBe(100.0);
 });
 
 it('fails a quiz with no pass mark, and scores a quiz with no questions as zero', function (): void {

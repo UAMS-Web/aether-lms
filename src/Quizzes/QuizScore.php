@@ -10,9 +10,10 @@ use UAMSWeb\Aether\Forms\Settings\Scoring\Quiz\QuizResults;
  * One set of answers to a quiz, scored.
  *
  * The score covers the auto-scored (choice) questions only. A quiz holding a
- * free-text question is pending review: its pass or fail is not final until a
- * person reviews the free-text answers, so {@see self::status()} reports it
- * pending rather than failed.
+ * free-text question is pending review: its free-text answers need a person to
+ * grade them, so {@see self::status()} reports it pending rather than passed or
+ * failed. Recording that review is not part of scoring; a later ticket records
+ * attempts and their review.
  */
 final readonly class QuizScore
 {
@@ -22,7 +23,7 @@ final readonly class QuizScore
      * @param  float  $percent  The percentage of those points, unrounded.
      * @param  string  $grade  The letter grade the percentage meets, or empty when the quiz sets none or none is met.
      * @param  bool  $passed  Whether the percentage meets the quiz's pass mark.
-     * @param  bool  $pendingReview  Whether a free-text answer waits for a person to review it.
+     * @param  bool  $pendingReview  Whether the quiz holds a free-text question, whose answer a person must grade.
      * @param  QuizResults  $results  The aether-form-settings scorer's own result, question by question.
      */
     public function __construct(

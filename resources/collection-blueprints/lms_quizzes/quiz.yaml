@@ -140,6 +140,8 @@ tabs:
                                 field:
                                   type: float
                                   display: 'Weighted score'
+                                  if:
+                                    $parent.weighted_score_query: 'equals true'
                         -
                           handle: answer_explanation
                           field:

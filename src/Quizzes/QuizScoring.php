@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace UAMSWeb\Aether\Lms\Quizzes;
 
+use Facades\Statamic\Fieldtypes\RowId;
 use Statamic\Entries\Entry;
 use Statamic\Facades\Blueprint;
 use Statamic\Fields\Blueprint as StatamicBlueprint;
@@ -20,7 +21,8 @@ use UAMSWeb\Aether\Forms\Settings\Scoring\QuizScorer;
  * scorer reads them from. Free-text questions are left out of the score and
  * mark the result pending review.
  *
- * Answers are keyed by each question's replicator row id, or by `question_<n>`
+ * Answers are keyed by each question's replicator row id (under Statamic's
+ * `row_id_handle`, `id` by default), or by `question_<n>`
  * (counting from 1) for a row saved without one; a choice answer is the label
  * of the answer given, or a list of labels for a checkbox question, as a quiz
  * form stores it.
@@ -90,7 +92,7 @@ final readonly class QuizScoring
                 continue;
             }
 
-            $id = $row['id'] ?? null;
+            $id = $row[RowId::handle()] ?? null;
             $handle = is_string($id) && $id !== '' ? $id : 'question_'.($index + 1);
             $questions[$handle] = $row;
         }
@@ -100,6 +102,9 @@ final readonly class QuizScoring
 
     /**
      * A `quiz` field's configuration for one choice question.
+     *
+     * Toggles pass through as stored, so the scorer judges them by its own rule.
+     * The explanation is always switched on; a blank one is passed as none.
      *
      * @param  array<mixed>  $question  The question's stored values.
      * @return array<string, mixed> The field configuration.
@@ -113,9 +118,9 @@ final readonly class QuizScoring
             'type' => 'quiz',
             'display' => $question['question'] ?? null,
             'question_fieldtype' => $question['question_fieldtype'] ?? 'radio',
-            'weighted_score_query' => ($question['weighted_score_query'] ?? false) === true,
+            'weighted_score_query' => $question['weighted_score_query'] ?? false,
             'options' => $question['options'] ?? [],
-            'answer_explanation_query' => $hasExplanation,
+            'answer_explanation_query' => true,
             'answer_explanation' => $hasExplanation ? $explanation : null,
         ];
     }
