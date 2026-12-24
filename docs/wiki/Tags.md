@@ -1,0 +1,56 @@
+The four Antlers tags that put the add-on on a page. Each draws something different for each user, so a page that renders any of them is sent with `X-Statamic-Uncacheable` and `Cache-Control: private, no-store`, and the static cache never stores it. To restyle one, copy its view from the add-on's `resources/views/` to the site's `resources/views/vendor/aether-lms/`.
+
+## lms_enroll
+
+The enroll control, for a course page. A signed-in user sees an enroll button on a `free` course, a visitor a sign-in link that comes back to the course, and a `closed` course says staff manage its enrollment.
+
+```antlers
+{{ lms_enroll }}
+```
+
+As a pair it gives: `access_mode`, `signed_in`, `enrolled`, `can_enroll`, `enroll_url`, `login_url`, `course_title` and `course_url`. View: `enroll.blade.php`.
+
+On any page other than the course's own, such as a course catalog, wrap it in `{{ nocache }}...{{ /nocache }}`.
+
+## lms_complete
+
+The completion control, for a lesson or topic page. It takes the page's entry, or `entry="<id>"`.
+
+```antlers
+{{ lms_complete }}
+{{ lms_complete entry="<lesson id>" }}
+```
+
+| Value | Meaning |
+| --- | --- |
+| `completed` | The user has completed the entry. |
+| `signed_in` | Someone is signed in. |
+| `can_view` | The user may view the course. |
+| `has_quiz` | The entry owns a live quiz, so passing it completes the entry and the button is not offered. |
+| `locked`, `locked_by_title`, `locked_by_url` | Linear progression locks the entry, and the lesson to finish first. |
+| `entry_type` | `lesson` or `topic`. |
+| `submit_url`, `login_url` | Where the button posts, and where to sign in. |
+| `refusal` | Why the last request to complete it was refused, if it was. |
+
+View: `complete.blade.php`.
+
+## lms_progress
+
+How much of a course the user has completed. It takes the page's course (a course, or a lesson or topic of one), or `course="<id>"`.
+
+```antlers
+{{ lms_progress }}%
+{{ lms_progress course="<course id>" }}{{ completed }} of {{ total }} lessons{{ /lms_progress }}
+```
+
+Alone, it renders the whole percentage. As a pair it gives `percent` (to two decimal places), `completed` and `total`. A course's lessons are the published lessons its *Lessons* field lists that name it as their course. Topics do not count.
+
+## lms_quiz
+
+A quiz form and the learner's result.
+
+```antlers
+{{ lms_quiz quiz="<quiz id>" }}
+```
+
+A signed-in user who may view the course, and has attempts left, gets the form. A visitor gets a sign-in link, a user who is not enrolled the way to enroll, and a user at the attempt limit a note that none remain. After a submission the tag shows the percentage, pass or fail, the grade and each question's explanation. It has no pair form. View: `quiz.blade.php`.

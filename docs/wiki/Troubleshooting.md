@@ -1,20 +1,65 @@
 One entry per symptom, as you meet it: the message or behavior, its cause, and the fix.
 
-- [A symptom as the reader meets it](#a-symptom-as-the-reader-meets-it)
+- [A course's entry form has no fields, or the blueprint is not found](#a-courses-entry-form-has-no-fields-or-the-blueprint-is-not-found)
+- [A lesson shows "enrollment required" with a 403](#a-lesson-shows-enrollment-required-with-a-403)
+- [A lesson shows a locked page naming another lesson](#a-lesson-shows-a-locked-page-naming-another-lesson)
+- [A tag renders nothing](#a-tag-renders-nothing)
+- [A button answers 419 Page Expired](#a-button-answers-419-page-expired)
+- [A button answers 429 Too Many Requests](#a-button-answers-429-too-many-requests)
 - [Fixed](#fixed)
 
-## A symptom as the reader meets it
+## A course's entry form has no fields, or the blueprint is not found
 
-The page does <what the reader sees>, and the log holds:
+On Statamic 6.43 or 6.44, opening the **Courses**, **Lessons**, **Topics** or **Quizzes** collection in the Control Panel fails while it lists the collection's blueprints, and the log holds:
 
 ```text
-local.ERROR: <the exact message>
+local.ERROR: Undefined array key 0
 ```
 
-**Cause:** <why it happens.>
+**Cause:** those releases look a blueprint served from an add-on up under the wrong namespace form.
 
-**Fix:** <what to change.>
+**Fix:** upgrade to Statamic 6.45.0, which carries the fix, or apply `statamic-blueprint-namespace-slash.patch` from [`uams-web/patches-statamic-cms`](https://github.com/UAMS-Web/patches-statamic-cms) in the site.
+
+## A lesson shows "enrollment required" with a 403
+
+The page title ends in `: enrollment required`, and the page says `Sign in and enroll in the course to view its lessons and topics.`, or, for a `closed` course, `Only learners enrolled by staff can view this course.`
+
+**Cause:** the course's access mode is `free` or `closed`, and the user is not enrolled, not in one of its user groups, and not staff.
+
+**Fix:** enroll the user. On a `free` course they enroll themselves with the course page's `{{ lms_enroll }}` button. On a `closed` course add them to a group the course names; see [Enrolling a user group](Enrolling-a-user-group.md). Staff are super users and users who may view `lms_courses` entries in the Control Panel.
+
+## A lesson shows a locked page naming another lesson
+
+The page says the course opens its lessons in order and names a lesson to finish first, with a 403 status.
+
+**Cause:** the course has **Linear progression** on, and the user has not completed every lesson before this one.
+
+**Fix:** complete the lesson it names. If that lesson owns a quiz, pass the quiz. See [Opening lessons in order](Opening-lessons-in-order.md).
+
+## A tag renders nothing
+
+`{{ lms_enroll }}`, `{{ lms_complete }}`, `{{ lms_progress }}` or `{{ lms_quiz }}` leaves no markup on the page.
+
+**Cause:** one of these:
+
+- the tag's feature is switched off (see [Configuration](Configuration.md));
+- the page, or the `course`, `entry` or `quiz` parameter, is not a published course, lesson, topic or quiz;
+- the lesson's course, or the quiz's owner, is missing or unpublished.
+
+**Fix:** check the switch, then pass the id of a published entry, or put the tag on that entry's own page.
+
+## A button answers 419 Page Expired
+
+**Cause:** the enroll, completion and quiz routes check the session's CSRF token, and the form that posted had none, or a page served from the static cache carried an old one.
+
+**Fix:** keep `@csrf` (or `{{ csrf_field }}`) in a copied view, and wrap a control on a cached page in `{{ nocache }}...{{ /nocache }}`.
+
+## A button answers 429 Too Many Requests
+
+**Cause:** the user made more requests in a minute than the route allows.
+
+**Fix:** raise `enrollment.attempts_per_minute`, `quizzes.submissions_per_minute` or `progress.completions_per_minute`; see [Configuration](Configuration.md).
 
 ## Fixed
 
-Problems fixed in a release stay here, with the release that fixed them, instead of being deleted.
+Problems fixed in a release stay here, with the release that fixed them, instead of being deleted. None yet.
