@@ -158,6 +158,13 @@ function issuedOnChristmasEve(): IssuedCertificate
 }
 
 it('prints the completion date in the configured timezone', function (string $zone, string $expected): void {
+    // A name outside PHP's list is accepted only where this PHP's timezone database knows it
+    try {
+        new DateTimeZone($zone);
+    } catch (Exception) {
+        $this->markTestSkipped("This PHP does not accept {$zone} as a timezone.");
+    }
+
     // Set the zone, and complete the course at 8 PM Central on December 24
     config()->set('aether-lms.certificates.timezone', $zone);
     $certificate = issuedOnChristmasEve();
@@ -172,7 +179,7 @@ it('prints the completion date in the configured timezone', function (string $zo
         ->toBe($expected.'|'.Date::parse($expected)->format('Y-m-d'));
 })->with([
     'Central' => ['America/Chicago', 'December 24, 2026'],
-    'a Central alias' => ['US/Central', 'December 24, 2026'],
+    "a name outside PHP's list" => ['america/chicago', 'December 24, 2026'],
     'UTC' => ['UTC', 'December 25, 2026'],
 ]);
 
