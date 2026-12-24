@@ -1,4 +1,4 @@
-The Antlers tags that put the add-on on a page. `lms_complete`, `lms_progress`, `lms_quiz` and `lms_course_progress` draw something different for each user, so a page that renders any of them is sent with `X-Statamic-Uncacheable` and `Cache-Control: private, no-store`, and the static cache never stores it. `lms_course_list` marks its page only when it lists a `free` or `closed` course, and `lms_enroll` does not mark its page itself: the course's own page is kept out of the cache only when the course is `free` or `closed` (see below). To restyle `lms_enroll`, `lms_complete` or `lms_quiz`, copy its view from the add-on's `resources/views/` to the site's `resources/views/vendor/aether-lms/`.
+The Antlers tags that put the add-on on a page. `lms_complete`, `lms_progress`, `lms_quiz`, `lms_course_progress` and `lms_certificate` draw something different for each user, so a page that renders any of them is sent with `X-Statamic-Uncacheable` and `Cache-Control: private, no-store`, and the static cache never stores it. `lms_course_list` marks its page only when it lists a `free` or `closed` course, and `lms_enroll` does not mark its page itself: the course's own page is kept out of the cache only when the course is `free` or `closed` (see below). To restyle `lms_enroll`, `lms_complete` or `lms_quiz`, copy its view from the add-on's `resources/views/` to the site's `resources/views/vendor/aether-lms/`.
 
 ## lms_enroll
 
@@ -81,3 +81,15 @@ The signed-in learner's progress in one course, which the **Course Progress** bl
 ```
 
 `course` takes an id, an entry or an entries field's value. It gives `course_id`, `course_title`, `course_url`, `percent`, `completed` and `total`. It draws nothing for a visitor, while the `blocks`, `structure` or `progress` switch is off, or when the course is not published in its site and where it was written. Unlike `lms_progress`, it never takes the course from the page.
+
+## lms_certificate
+
+The signed-in learner's certificate for a course. Alone it renders the download address, or nothing when they have no certificate for the course; as a pair it gives the values below.
+
+```antlers
+{{ lms_certificate }}
+    {{ if issued }}<a href="{{ download_url }}">Download your certificate</a> (code {{ code }}){{ /if }}
+{{ /lms_certificate }}
+```
+
+Without a `course` parameter it takes the course of the page it is on: a course, or a lesson or topic of one. It gives `issued`, `code`, `completed_on` (the completion date as the certificate prints it), `download_url` and `verify_url`; all but `issued` are empty when the user has no certificate. It draws nothing while the `certificates` or `structure` switch is off, or when there is no live course. See [Issuing certificates](Issuing-certificates.md).

@@ -6,6 +6,8 @@ One entry per symptom, as you meet it: the message or behavior, its cause, and t
 - [A tag renders nothing](#a-tag-renders-nothing)
 - [A button answers 419 Page Expired](#a-button-answers-419-page-expired)
 - [A button answers 429 Too Many Requests](#a-button-answers-429-too-many-requests)
+- [A certificate download says it could not be prepared](#a-certificate-download-says-it-could-not-be-prepared)
+- [Completing a course issues no certificate](#completing-a-course-issues-no-certificate)
 - [Fixed](#fixed)
 
 ## A course's entry form has no fields, or the blueprint is not found
@@ -59,6 +61,26 @@ The page says the course opens its lessons in order and names a lesson to finish
 **Cause:** the user made more requests in a minute than the route allows.
 
 **Fix:** raise `enrollment.attempts_per_minute`, `quizzes.submissions_per_minute` or `progress.completions_per_minute`; see [Configuration](Configuration.md).
+
+## A certificate download says it could not be prepared
+
+The download answers 503 with `Your certificate for <course> could not be prepared`, and the log holds `Aether LMS could not render a certificate.` with the certificate's `code` and an `error` such as:
+
+```text
+Browsershot could not render the certificate: Error: Could not find chrome-headless-shell (ver. 160.0.8195.19).
+```
+
+**Cause:** the server is missing something Browsershot needs to render the PDF: Node, the `puppeteer` npm package, or the browser, or Chromium cannot start its sandbox. The certificate itself is issued; only its PDF is missing.
+
+**Fix:** in the site's root, run `npm install puppeteer` and `npx puppeteer browsers install chrome-headless-shell`. Where Node, npm, `node_modules` or the browser live elsewhere, name them in `certificates.browsershot` (see [Configuration](Configuration.md#certificates)). An error naming `No usable sandbox!` needs `AETHER_LMS_CHROME_NO_SANDBOX=true`. The learner's next download renders it.
+
+## Completing a course issues no certificate
+
+The learner completes the course, but `lms_certificate_issued` has no row for them, so there is nothing to download.
+
+**Cause:** no published entry in `lms_certificates` names the course in its **Course** field, `features.certificates` or `features.structure` is off, or the learner's user record no longer exists, which the log reports as `Aether LMS issued no certificate: the learner could not be found.`
+
+**Fix:** publish a template naming the course. A learner who completed the course before the template existed is not issued one retroactively.
 
 ## Fixed
 

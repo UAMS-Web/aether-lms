@@ -37,7 +37,8 @@
             "tests/Support/ContentDirectory.php",
             "tests/Support/CourseOutline.php",
             "tests/Support/ControlPanel.php",
-            "tests/Support/Enrollment.php"
+            "tests/Support/Enrollment.php",
+            "tests/Support/Certificates.php"
         ]
     },
     "extra": {
@@ -54,6 +55,7 @@
     },
     "require": {
         "php": "^8.4",
+        "spatie/browsershot": "^5.5",
         "statamic/cms": "^6.43.2",
         "uams-web/aether-form-settings": ">=0.7.1 <1.0",
         "uams-web/aether-page-builder": ">=0.9.1 <1.0"

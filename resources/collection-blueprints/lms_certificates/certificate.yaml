@@ -1,0 +1,38 @@
+title: Certificate
+tabs:
+  main:
+    display: Main
+    sections:
+      -
+        fields:
+          -
+            handle: title
+            field:
+              type: text
+              required: true
+              display: Heading
+              instructions: 'The heading at the top of the certificate, such as Certificate of Completion.'
+              default: 'Certificate of Completion'
+              validate:
+                - required
+          -
+            handle: course
+            field:
+              type: entries
+              display: Course
+              instructions: 'The course that issues this certificate when a learner completes it.'
+              collections:
+                - lms_courses
+              max_items: 1
+              mode: default
+              validate:
+                - required
+          -
+            handle: body
+            field:
+              type: textarea
+              display: Body
+              instructions: 'The text under the heading. A blank line starts a new paragraph. {learner_name}, {course_title} and {completion_date} are replaced with the learner''s name, the course title and the date they completed it.'
+              default: "This certifies that\n\n{learner_name}\n\nhas successfully completed\n\n{course_title}\n\nCompleted on {completion_date}"
+              validate:
+                - required
