@@ -224,15 +224,19 @@ jobs:
   # Pest) against the others:
   #   - lowest: the lowest `statamic/cms` the constraint allows, with the dependencies it needs
   #     pulled to their lowest, so an API newer than the declared floor fails here.
+  #   - highest: the newest `statamic/cms` the constraint allows, with its dependencies raised to
+  #     match, which is what a fresh host installs; a change in a release newer than the lock
+  #     (such as a property `Statamic\Forms\Form` gained in v6.45.0, UAMS-Web/aether-lms#36)
+  #     fails here before a host finds it.
   #   - php85: the locked dependencies on PHP 8.5.
   # The lowest bound is derived from the constraint in `composer.json`, never written here, so
   # raising the floor (when code starts to need a newer `statamic/cms` API) moves this leg with it.
   # Check names carry no version number, so a version bump does not rename a check.
-  # Only the `statamic/cms` dependency closure is lowered; the dev tooling stays locked. The
-  # update rewrites `composer.lock` in the runner only.
-  # Two jobs rather than one matrix job: a job skipped by the RUN_REMOTE_CI gate is skipped before
-  # a matrix expands, so it would report the literal name `Compatibility (${{ matrix.name }})`
-  # in place of the two names below. Neither name is a required check by itself: `CI` needs both.
+  # Only the `statamic/cms` dependency closure is lowered or raised; the dev tooling stays locked.
+  # The update rewrites `composer.lock` in the runner only.
+  # Separate jobs rather than one matrix job: a job skipped by the RUN_REMOTE_CI gate is skipped
+  # before a matrix expands, so it would report the literal name `Compatibility (${{ matrix.name }})`
+  # in place of the names below. No name is a required check by itself: `CI` needs each one.
   compatibility-lowest:
     name: Compatibility (lowest statamic/cms)
     runs-on: ubuntu-latest
@@ -249,6 +253,38 @@ jobs:
       # rule out. Nothing installed here ships; every other install still blocks them.
       - name: Lower statamic/cms and its dependencies to their lowest allowed versions
         run: composer update statamic/cms --prefer-lowest --with-all-dependencies --no-security-blocking --no-interaction --no-progress
+
+      - name: Show the resolved statamic/cms
+        run: composer show statamic/cms | grep -E '^(name|versions)'
+
+      - run: composer stan
+      - run: composer test
+
+  compatibility-highest:
+    name: Compatibility (highest statamic/cms)
+    runs-on: ubuntu-latest
+    # Budget kill-switch: see the RUN_REMOTE_CI note in the header.
+    if: vars.RUN_REMOTE_CI != 'false'
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup
+        with:
+          php-version: '8.4'
+
+      # The dev-only `uams-web/patches-statamic-cms` requires the exact release its patches fit, so
+      # it holds `statamic/cms` at the locked version. A host never installs it (it is `require-dev`,
+      # and `patches.json` is read from the root package only), so this leg drops it and its
+      # `statamic/cms` patches, and locks the rest again, before raising: what remains is what a host
+      # runs.
+      - name: Drop the dev-only statamic/cms patches that pin the locked release
+        run: |
+          php -r '$f = "patches.json"; $d = json_decode(file_get_contents($f), true, 512, JSON_THROW_ON_ERROR); unset($d["patches"]["statamic/cms"]); file_put_contents($f, json_encode($d, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE)."\n");'
+          composer remove --dev uams-web/patches-statamic-cms --no-update --no-interaction
+          composer patches-relock --no-interaction
+
+      - name: Raise statamic/cms and its dependencies to their newest allowed versions
+        run: composer update statamic/cms --with-all-dependencies --no-interaction --no-progress
 
       - name: Show the resolved statamic/cms
         run: composer show statamic/cms | grep -E '^(name|versions)'
@@ -346,7 +382,7 @@ jobs:
   # otherwise fail on those skips and block every merge, where the switch means "nothing ran".
   ci:
     name: CI
-    needs: [checks, decision-log, audit, scripts, spell, built-assets, parallel-safe, compatibility-lowest, compatibility-php85, database-mysql, database-pgsql]
+    needs: [checks, decision-log, audit, scripts, spell, built-assets, parallel-safe, compatibility-lowest, compatibility-highest, compatibility-php85, database-mysql, database-pgsql]
     if: always() && vars.RUN_REMOTE_CI != 'false'
     runs-on: ubuntu-latest
     timeout-minutes: 5
