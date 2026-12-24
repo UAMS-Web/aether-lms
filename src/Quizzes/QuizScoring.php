@@ -134,16 +134,18 @@ final readonly class QuizScoring
      */
     private static function form(StatamicBlueprint $blueprint, Entry $quiz): Form
     {
+        // The property name is the add-on's own, so it cannot collide with one a Statamic release adds to `Form`
+        // (6.45 added `$fields`, and redeclaring that one is a fatal error)
         $form = new class($blueprint) extends Form
         {
-            public function __construct(private readonly StatamicBlueprint $fields)
+            public function __construct(private readonly StatamicBlueprint $aetherLmsQuizFields)
             {
                 parent::__construct();
             }
 
             public function blueprint(): StatamicBlueprint
             {
-                return $this->fields;
+                return $this->aetherLmsQuizFields;
             }
         };
         $form->set('quiz_pass_percent', $quiz->value('pass_percent'));
