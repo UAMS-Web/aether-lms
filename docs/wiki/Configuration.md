@@ -18,7 +18,7 @@ Each switch is on by default, and a switch missing from a published copy counts 
 | `features.certificates` | `AETHER_LMS_CERTIFICATES` | Nothing yet: certificates are planned. |
 | `features.dashboard` | `AETHER_LMS_DASHBOARD` | Nothing yet: the learner dashboard is planned. |
 | `features.reporting` | `AETHER_LMS_REPORTING` | Nothing yet: reporting is planned. |
-| `features.blocks` | `AETHER_LMS_BLOCKS` | The Course List and Course Progress blocks leave the page builder picker, and a page that stored one renders nothing in its place. To turn off one block alone, list its handle in the page builder's `blocks.disabled` config. |
+| `features.blocks` | `AETHER_LMS_BLOCKS` | The Course List and Course Progress blocks leave the page builder picker, and a page that stored one renders nothing in its place. To take one block out of the picker alone, list its handle in the page builder's `blocks.disabled` config; a page that already holds it keeps drawing it. |
 
 ## Enrollment and rate limits
 

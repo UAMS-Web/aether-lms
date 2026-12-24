@@ -23,6 +23,7 @@ use UAMSWeb\Aether\Lms\Structure\Structure;
  * `completed` and `total`. It draws nothing for a visitor, while the blocks or progress
  * are off, or when the course is not live. A page that renders it for a live course is
  * sent uncacheable, a visitor's page included, since what it shows depends on who asks.
+ * A course counts as live only when it is published in its site and where it was written.
  */
 final class LmsCourseProgress extends Tags
 {
@@ -41,10 +42,9 @@ final class LmsCourseProgress extends Tags
     public function index(): string
     {
         // Find the live course the tag names, while the blocks and progress are on
-        $id = $this->params->get('course');
-        $found = is_scalar($id) || $id instanceof \Stringable ? Entries::find((string) $id) : null;
+        $found = self::find($this->params->get('course'));
         $course = CourseBlocks::enabled() && Progress::enabled() ? CourseOutline::live($found, Structure::COURSES) : null;
-        if (! $course instanceof Entry) {
+        if (! $course instanceof Entry || ! CourseOutline::live(CourseAccess::origin($course), Structure::COURSES) instanceof Entry) {
             return '';
         }
 
@@ -65,9 +65,29 @@ final class LmsCourseProgress extends Tags
 
         return "{$this->parse([
             'course_id' => CourseAccess::entryId($course),
-            'course_title' => $course->get('title'),
+            'course_title' => $course->value('title'),
             'course_url' => CourseAccess::url($course),
             ...$values,
         ])}";
+    }
+
+    /**
+     * The entry a `course` parameter names.
+     *
+     * An entries field limited to one item reaches the tag as the entry, or as a query
+     * when the site augments every entries field to a query, and a template may pass an
+     * id or a list; a query or a list gives its first entry.
+     *
+     * @param  mixed  $course  The parameter's value.
+     * @return mixed The entry found, or null.
+     */
+    private static function find(mixed $course): mixed
+    {
+        return match (true) {
+            $course instanceof Entry => $course,
+            is_object($course) && method_exists($course, 'first') => $course->first(),
+            is_string($course) => Entries::find($course),
+            default => null,
+        };
     }
 }

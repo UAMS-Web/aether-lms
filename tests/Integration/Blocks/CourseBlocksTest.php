@@ -4,10 +4,15 @@ declare(strict_types=1);
 
 use Illuminate\Filesystem\Filesystem;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\View;
+use Illuminate\View\FileViewFinder;
 use Statamic\Facades\Antlers;
+use Statamic\Facades\Entry;
 use Statamic\Facades\Fieldset;
 use Statamic\Fields\Field;
 use Statamic\Fields\Fieldtype;
+use Statamic\Fields\Values;
+use Statamic\Query\Builder as QueryBuilder;
 use UAMSWeb\Aether\Lms\Blocks\CourseBlocks;
 use UAMSWeb\Aether\Lms\Enrollment\EnrollmentGuard;
 use UAMSWeb\Aether\Lms\Records\LearnerRecords;
@@ -277,3 +282,67 @@ it('draws each block through the page builder wrapper', function (): void {
         ->and($progress)->toContain('Your&nbsp;progress')
         ->and($progress)->toContain('0 of 1 lessons complete');
 });
+
+it('filters a placed course list by the access modes an editor ticked', function (): void {
+    // Augment a stored course list as a page builder field does, so its checkboxes reach the view as Statamic gives them
+    $fieldtype = mustBe(Fieldtype::class, new Field('page_builder', ['type' => 'aether_page_builder'])->fieldtype(), 'the page builder fieldtype');
+    $augmented = mustBeArray($fieldtype->augment([['id' => 'a', 'type' => CourseBlocks::COURSE_LIST, 'block_heading' => 'Courses', 'access_modes' => ['free']]]), 'the augmented blocks');
+    $set = mustExist($augmented[0] ?? null, 'the course list set');
+    $values = mustBeStringKeyed($set instanceof Values ? $set->all() : $set, 'the course list values');
+
+    // Render the block with those values
+    $html = renderBlock(CourseBlocks::COURSE_LIST, $values);
+
+    // Expect only the free course
+    expect($html)->toContain('data-access-mode="free"')
+        ->and($html)->not->toContain('data-access-mode="open"')
+        ->and($html)->not->toContain('data-access-mode="closed"');
+});
+
+it('gives an open course the same link for everyone, so a list of open courses can be cached', function (): void {
+    // Enroll a learner in the open course, as a course once free keeps its enrollments, and render the list for them
+    (new LearnerRecords)->enroll('learner', 'open');
+    $this->actingAs(enrollmentUser('learner'));
+    $html = renderBlocksTemplate('{{ lms_course_list access_mode="open" }}{{ courses }}{{ action }}{{ if enrolled }}+{{ /if }}{{ /courses }}{{ /lms_course_list }}');
+
+    // Expect the link a visitor gets, and the page left cacheable
+    expect($html)->toBe('view')
+        ->and(request()->attributes->get(EnrollmentGuard::PER_USER))->toBeNull();
+});
+
+it('offers no enroll link while the enrollment feature is off', function (): void {
+    // Turn enrollment off, and render the free course's action for a learner
+    config()->set('aether-lms.features.enrollment', false);
+    $this->actingAs(enrollmentUser('learner'));
+
+    // Expect a plain link to the course
+    expect(renderBlocksTemplate('{{ lms_course_list access_mode="free" }}{{ courses }}{{ action }}{{ /courses }}{{ /lms_course_list }}'))->toBe('view');
+});
+
+it('makes the block views findable while the blocks are off, so a stored block still renders', function (): void {
+    // Drop the views from the finder, turn the blocks off, and register as a provider booting with the switch off would
+    $finder = mustBe(FileViewFinder::class, View::getFinder(), 'the view finder');
+    $finder->setPaths(array_values(array_filter($finder->getPaths(), fn (mixed $path): bool => $path !== realpath(CourseBlocks::VIEWS))));
+
+    config()->set('aether-lms.features.blocks', false);
+    freshBlockRegistry();
+
+    // Expect the views found, and drawing nothing
+    expect($finder->getPaths())->toContain(realpath(CourseBlocks::VIEWS))
+        ->and(trim(renderBlock(CourseBlocks::COURSE_LIST, ['block_heading' => 'Courses'])))->toBe('');
+});
+
+it('takes the course a progress block names as an entry, a query of one, or an id', function (mixed $course): void {
+    // Enroll a learner and render the progress for each shape of the course value
+    (new LearnerRecords)->enroll('learner', 'free');
+    $this->actingAs(enrollmentUser('learner'));
+    $value = $course instanceof Closure ? $course() : $course;
+
+    // Expect the course found
+    expect(renderBlocksTemplate('{{ lms_course_progress :course="course" }}{{ course_id }}{{ /lms_course_progress }}', ['course' => $value]))->toBe('free');
+})->with([
+    'an entry' => [fn (): mixed => Entry::find('free')],
+    'a query of one' => [fn (): mixed => mustBe(QueryBuilder::class, Entry::query(), 'an entry query')->where('id', 'free')],
+    'a list of one' => [fn (): mixed => collect([Entry::find('free')])],
+    'an id' => ['free'],
+]);

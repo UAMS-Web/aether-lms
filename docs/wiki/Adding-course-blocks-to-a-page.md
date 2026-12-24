@@ -10,7 +10,7 @@ It assumes the site renders its `page_builder` field the way the page builder's 
 4. For **Course Progress**, choose the *Course*.
 5. Save the page and view it.
 
-The course list shows the site's published courses by title, each with its summary and a link: **Continue** for a course the user is enrolled in, **Enroll** for a `free` course they are not, and **View course** otherwise. Draft and unpublished courses are left out. When no course matches, the block draws nothing.
+The course list shows the site's published courses by title, each with its summary and a link: **Continue** for a `free` or `closed` course the user is enrolled in, **Enroll** for a `free` course they are not (while enrollment is on), and **View course** otherwise, an `open` course always. Draft and unpublished courses are left out, and so is a course published in this site but a draft where it was written. When no course matches, the block draws nothing.
 
 The course progress block shows a signed-in learner `<course>: 2 of 5 lessons complete` and a progress bar. A visitor sees nothing.
 
@@ -18,7 +18,7 @@ The course progress block shows a signed-in learner `<course>: 2 of 5 lessons co
 
 ## Turning the blocks off
 
-Set `features.blocks` to `false` to take both blocks out of the picker. A page that already holds one keeps rendering, and the block draws nothing in its place. To take one block out alone, list its handle in the page builder's `blocks.disabled` config: `uamsweb_block_lms_course_list` or `uamsweb_block_lms_course_progress`.
+Set `features.blocks` to `false` to take both blocks out of the picker. A page that already holds one keeps rendering, and the block draws nothing in its place. To take one block out of the picker alone, list its handle in the page builder's `blocks.disabled` config: `uamsweb_block_lms_course_list` or `uamsweb_block_lms_course_progress`. A page that already holds that block keeps drawing it; remove the block from the page, or turn `features.blocks` off, to stop it.
 
 ## Restyling
 

@@ -67,10 +67,10 @@ The courses the **Course List** block shows. A pair, drawn once, giving `courses
 
 | Parameter | Meaning |
 | --- | --- |
-| `access_mode` | One mode, several separated by `\|`, or a list. Unknown modes are ignored; none lists every mode. |
+| `access_mode` | One mode, several separated by `\|`, or a list, such as a checkboxes field gives. Unknown modes are ignored; none lists every mode. |
 | `limit` | The most courses to list. |
 
-Each course gives `id`, `title`, `url`, `summary`, `access_mode`, `enrolled`, and `action`: `continue` for a course the user is enrolled in, `enroll` for a `free` course they are not, and `view` otherwise. It draws nothing while the `blocks` or `structure` switch is off, or when no course matches.
+Each course gives `id`, `title`, `url`, `summary`, `access_mode`, `enrolled`, and `action`: `continue` for a `free` or `closed` course the user is enrolled in, `enroll` for a `free` course they are not while enrollment is on, and `view` otherwise. An `open` course takes no enrollment, so it always gives `enrolled` false and `view`. A course published in this site but a draft where it was written is left out. It draws nothing while the `blocks` or `structure` switch is off, or when no course matches.
 
 ## lms_course_progress
 
@@ -80,4 +80,4 @@ The signed-in learner's progress in one course, which the **Course Progress** bl
 {{ lms_course_progress course="<course id>" }}{{ course_title }}: {{ completed }} of {{ total }}{{ /lms_course_progress }}
 ```
 
-It gives `course_id`, `course_title`, `course_url`, `percent`, `completed` and `total`. It draws nothing for a visitor, while the `blocks`, `structure` or `progress` switch is off, or when the course is not published. Unlike `lms_progress`, it never takes the course from the page.
+`course` takes an id, an entry or an entries field's value. It gives `course_id`, `course_title`, `course_url`, `percent`, `completed` and `total`. It draws nothing for a visitor, while the `blocks`, `structure` or `progress` switch is off, or when the course is not published in its site and where it was written. Unlike `lms_progress`, it never takes the course from the page.
