@@ -12,7 +12,7 @@ use UAMSWeb\Aether\Lms\Enrollment\CourseAccess;
 use UAMSWeb\Aether\Lms\Enrollment\EnrollmentGuard;
 use UAMSWeb\Aether\Lms\Features;
 use UAMSWeb\Aether\Lms\Progress\Progress;
-use UAMSWeb\Aether\Lms\Quizzes\Quizzes;
+use UAMSWeb\Aether\Lms\Quizzes\QuizTaking;
 use UAMSWeb\Aether\Lms\Structure\CourseOutline;
 use UAMSWeb\Aether\Lms\Structure\Structure;
 
@@ -24,7 +24,8 @@ use UAMSWeb\Aether\Lms\Structure\Structure;
  * on (a course, or a lesson or topic of one) and gives `course_id`,
  * `course_title`, `course_url`, `lessons` and `quizzes`. Each lesson gives `id`, `title`,
  * `url`, `completed`, `locked`, `current` and `topics`, each topic `id`,
- * `title`, `url`, `completed` and `current`. Entries are shown as the page's
+ * `title`, `url`, `completed`, `locked` (as its lesson is) and `current`.
+ * While progress is off, nothing is marked complete or locked. Entries are shown as the page's
  * site has them. `quizzes` lists, as `quiz_id`, the live quizzes the course
  * owns, for `lms_quiz`. A page that renders it is sent uncacheable, since the
  * marks depend on who asks.
@@ -66,11 +67,12 @@ final class LmsOutline extends Tags
 
         // Mark each lesson, and each of its topics, for the user, in the page's site
         $progress = app(Progress::class);
-        $user = User::current();
+        $user = Progress::enabled() ? User::current() : null;
         $currentId = CourseAccess::entryId(CourseAccess::origin($page));
         $lessons = [];
         foreach ($progress->lessons($course) as $lesson) {
             $shown = self::inSiteOf($lesson, $page, Structure::LESSONS);
+            $locked = $progress->blocker($user, $lesson, $course) instanceof Entry;
             $topics = [];
             foreach (self::topicsOf($lesson) as $topic) {
                 $topics[] = [
@@ -78,6 +80,7 @@ final class LmsOutline extends Tags
                     'title' => self::inSiteOf($topic, $page, Structure::TOPICS)->value('title'),
                     'url' => CourseAccess::url(self::inSiteOf($topic, $page, Structure::TOPICS)),
                     'completed' => $progress->isComplete($user, $topic),
+                    'locked' => $locked,
                     'current' => CourseAccess::entryId($topic) === $currentId,
                 ];
             }
@@ -87,7 +90,7 @@ final class LmsOutline extends Tags
                 'title' => $shown->value('title'),
                 'url' => CourseAccess::url($shown),
                 'completed' => $progress->isComplete($user, $lesson),
-                'locked' => $progress->blocker($user, $lesson, $course) instanceof Entry,
+                'locked' => $locked,
                 'current' => CourseAccess::entryId($lesson) === $currentId,
                 'topics' => $topics,
             ];
@@ -125,13 +128,14 @@ final class LmsOutline extends Tags
         if ($lesson instanceof Entry) {
             $previous = $outline->previousLesson($lesson);
             $next = $outline->nextLesson($lesson);
-            $up = CourseAccess::inSite($course, $lesson);
+            $up = self::inSiteOf($course, $lesson, Structure::COURSES);
         } else {
             [$previous, $next] = self::neighborTopics($topic);
-            $up = $outline->lessonOf($topic);
+            $owner = self::lessonOfTopic($topic);
+            $up = $owner instanceof Entry ? self::inSiteOf($owner, $topic, Structure::LESSONS) : null;
         }
 
-        $shownCourse = CourseAccess::inSite($course, $page);
+        $shownCourse = self::inSiteOf($course, $page, Structure::COURSES);
 
         return "{$this->parse([
             'previous_title' => $previous?->value('title'),
@@ -194,8 +198,8 @@ final class LmsOutline extends Tags
         foreach (array_unique(CourseOutline::ids($lesson->value('topics'))) as $id) {
             $found = Entries::find($id);
             $topic = CourseOutline::live($found instanceof Entry ? CourseAccess::origin($found) : null, Structure::TOPICS);
-            $owner = $topic instanceof Entry ? CourseOutline::ids($topic->value('lesson'))[0] ?? null : null;
-            if ($topic instanceof Entry && $owner === $lesson->id()) {
+            $owner = $topic instanceof Entry ? self::lessonOfTopic($topic) : null;
+            if ($topic instanceof Entry && $owner?->id() === $lesson->id()) {
                 $topics[] = $topic;
             }
         }
@@ -204,27 +208,27 @@ final class LmsOutline extends Tags
     }
 
     /**
-     * The live quizzes an entry owns, in id order.
+     * The live quizzes an entry owns, as progress counts them.
      *
-     * @param  Entry  $owner  A course, lesson or topic, as written.
-     * @return list<array{quiz_id: string}> Each quiz's id, empty while quizzes are off.
+     * @param  Entry  $owner  A course, lesson or topic, or a localization of one.
+     * @return list<array{quiz_id: string}> Each quiz's id, once however many sites it is in; empty while quizzes are off.
      */
     private static function quizzesOwnedBy(Entry $owner): array
     {
-        if (! Quizzes::enabled()) {
-            return [];
-        }
+        return array_map(static fn (Entry $quiz): array => ['quiz_id' => QuizTaking::id($quiz)], app(Progress::class)->quizzes($owner));
+    }
 
-        $quizzes = [];
-        foreach (Entries::whereCollection(Quizzes::COLLECTION)->sortBy(static fn (mixed $quiz): string => $quiz instanceof Entry ? CourseAccess::entryId($quiz) : '') as $quiz) {
-            // Take each quiz once, as written, whatever its localizations
-            $live = $quiz instanceof Entry && ! $quiz->hasOrigin() ? CourseOutline::live($quiz, Quizzes::COLLECTION) : null;
-            if ($live instanceof Entry && (CourseOutline::ids($live->value('owner'))[0] ?? null) === $owner->id()) {
-                $quizzes[] = ['quiz_id' => CourseAccess::entryId($live)];
-            }
-        }
+    /**
+     * The live lesson, as written, a topic names.
+     *
+     * @param  Entry  $topic  A topic, or a localization of one.
+     * @return ?Entry The lesson, or null when it is missing or not live as written.
+     */
+    private static function lessonOfTopic(Entry $topic): ?Entry
+    {
+        $found = Entries::find(CourseOutline::ids(CourseAccess::origin($topic)->value('lesson'))[0] ?? '');
 
-        return $quizzes;
+        return $found instanceof Entry ? CourseOutline::live(CourseAccess::origin($found), Structure::LESSONS) : null;
     }
 
     /**
@@ -235,8 +239,7 @@ final class LmsOutline extends Tags
      */
     private static function neighborTopics(Entry $topic): array
     {
-        $found = Entries::find(CourseOutline::ids(CourseAccess::origin($topic)->value('lesson'))[0] ?? '');
-        $lesson = $found instanceof Entry ? CourseOutline::live(CourseAccess::origin($found), Structure::LESSONS) : null;
+        $lesson = self::lessonOfTopic($topic);
         $topics = $lesson instanceof Entry ? self::topicsOf($lesson) : [];
         $ids = array_map(CourseAccess::entryId(...), $topics);
         $position = array_search(CourseAccess::entryId(CourseAccess::origin($topic)), $ids, true);

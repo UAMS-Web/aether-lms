@@ -56,7 +56,7 @@
                         <legend class="lms-quiz__question-text">{{ $question['question'] }}</legend>
                         {!! $question['field'] !!}
                         @if ($question['error'])
-                            <p class="lms-quiz__error" role="alert">{{ $question['error'] }}</p>
+                            <p class="lms-quiz__error" id="{{ $question['id'] }}-error" role="alert">{{ $question['error'] }}</p>
                         @endif
                     </fieldset>
                 @else
@@ -64,7 +64,7 @@
                         <label class="lms-quiz__question-text" for="{{ $question['id'] }}">{{ $question['question'] }}</label>
                         {!! $question['field'] !!}
                         @if ($question['error'])
-                            <p class="lms-quiz__error" role="alert">{{ $question['error'] }}</p>
+                            <p class="lms-quiz__error" id="{{ $question['id'] }}-error" role="alert">{{ $question['error'] }}</p>
                         @endif
                     </div>
                 @endif

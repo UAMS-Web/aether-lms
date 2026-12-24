@@ -32,7 +32,7 @@ final class PageView
     {
         // Draw the page's own content
         $content = self::render('aether-lms::'.$view, $data);
-        $values = ['title' => $title, 'lms_view' => $view, 'lms_content' => $content];
+        $values = ['title' => $title, 'response_code' => $status, 'lms_view' => $view, 'lms_content' => $content];
 
         // Place it in the site's layout, or in a document of its own where the site has none
         $layout = self::layout();
@@ -79,12 +79,13 @@ final class PageView
     /**
      * The site layout to draw a page in.
      *
-     * @return ?string The layout's view name, or null when it is unset or the site has no such view.
+     * @return ?string The layout's name, or null when it is unset or the site has no such view, looked for as Statamic looks: under `layouts/` first.
      */
     public static function layout(): ?string
     {
         $layout = config('aether-lms.views.layout', 'layout');
+        $views = app(Factory::class);
 
-        return is_string($layout) && $layout !== '' && app(Factory::class)->exists($layout) ? $layout : null;
+        return is_string($layout) && $layout !== '' && ($views->exists('layouts.'.$layout) || $views->exists($layout)) ? $layout : null;
     }
 }

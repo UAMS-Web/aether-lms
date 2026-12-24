@@ -2,7 +2,7 @@
 {{ lms_styles }}
 <article class="lms lms-topic container py-4">
     {{ lms_outline:nav }}
-        <p class="mb-2"><a href="{{ course_url | sanitize }}">{{ course_title | sanitize }}</a> <span aria-hidden="true">/</span> <a href="{{ up_url | sanitize }}">{{ up_title | sanitize }}</a></p>
+        <p class="mb-2">{{ if course_url }}<a href="{{ course_url | sanitize }}">{{ course_title | sanitize }}</a>{{ else }}{{ course_title | sanitize }}{{ /if }}{{ if up_url }} <span aria-hidden="true">/</span> <a href="{{ up_url | sanitize }}">{{ up_title | sanitize }}</a>{{ /if }}</p>
     {{ /lms_outline:nav }}
     <h1>{{ title | sanitize }}</h1>
     {{ page_builder scope="block" }}

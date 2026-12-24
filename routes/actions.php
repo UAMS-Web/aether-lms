@@ -2,7 +2,12 @@
 
 declare(strict_types=1);
 
+use Illuminate\Cookie\Middleware\AddQueuedCookiesToResponse;
+use Illuminate\Foundation\Http\Middleware\PreventRequestForgery;
+use Illuminate\Foundation\Http\Middleware\VerifyCsrfToken;
+use Illuminate\Session\Middleware\StartSession;
 use Illuminate\Support\Facades\Route;
+use Illuminate\View\Middleware\ShareErrorsFromSession;
 use UAMSWeb\Aether\Lms\Certificates\DownloadController;
 use UAMSWeb\Aether\Lms\Certificates\VerifyController;
 use UAMSWeb\Aether\Lms\Enrollment\EnrollController;
@@ -31,5 +36,7 @@ Route::get('certificates/{code}/download', DownloadController::class)
     ->middleware('throttle:'.VerifyController::RATE_LIMITER)
     ->name('aether-lms.certificate.download');
 
+// The stylesheet is the same for everyone and cached publicly, so it starts no session, sets no cookie and is never the session's previous URL
 Route::get('assets/lms.css', StylesheetController::class)
+    ->withoutMiddleware([StartSession::class, AddQueuedCookiesToResponse::class, ShareErrorsFromSession::class, VerifyCsrfToken::class, PreventRequestForgery::class])
     ->name('aether-lms.stylesheet');

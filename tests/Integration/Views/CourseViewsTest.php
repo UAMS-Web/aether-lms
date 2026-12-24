@@ -10,6 +10,7 @@ use Statamic\Entries\Collection as StatamicCollection;
 use Statamic\Facades\Antlers;
 use Statamic\Facades\Collection;
 use Symfony\Component\HttpFoundation\Response;
+use UAMSWeb\Aether\Lms\Enrollment\EnrollmentGuard;
 use UAMSWeb\Aether\Lms\Features;
 use UAMSWeb\Aether\Lms\Quizzes\Quizzes;
 use UAMSWeb\Aether\Lms\Records\LearnerRecords;
@@ -102,6 +103,54 @@ it("draws the course page with one heading, the learner's marks and the lessons 
         ->and($lessons[0][2])->toContain('lms-outline__item--locked')->toContain('(locked: finish the lessons before it first)');
 });
 
+it("marks a locked lesson's topics locked too, and nothing complete or locked while progress is off", function (): void {
+    // A second learner, enrolled with nothing complete, for whom the second lesson is locked
+    app(LearnerRecords::class)->enroll('beginner', 'course');
+    $this->actingAs(enrollmentUser('beginner'));
+
+    $page = viewsBody($this->get('/lms_courses/course')->assertOk());
+
+    // Expect the second lesson's topics drawn locked, as their lesson is
+    preg_match_all('/<li class="lms-outline__item[^"]*">\s*<span class="lms-outline__mark" aria-hidden="true">[^<]*<\/span>\s*<a href="\/lms_topics\/[a-z]+">/', $page, $topics);
+    expect($topics[0])->toHaveCount(2)
+        ->and(implode('', $topics[0]))->not->toContain('&#9675;')
+        ->and(substr_count($page, '(locked: finish the lessons before its lesson first)'))->toBe(2);
+
+    // Expect no marks of progress once progress is off
+    config()->set('aether-lms.features.'.Features::PROGRESS, false);
+    $this->actingAs(enrollmentUser('learner'));
+    $off = viewsBody($this->get('/lms_courses/course')->assertOk());
+    expect($off)->not->toContain('lms-outline__item--completed')->not->toContain('lms-outline__item--locked');
+});
+
+it("marks the page as drawn for one user, since the outline's marks are the learner's own", function (): void {
+    $this->actingAs(enrollmentUser('learner'));
+    request()->attributes->remove(EnrollmentGuard::PER_USER);
+
+    Antlers::parse('{{ lms_outline course="course" }}{{ lessons }}{{ title }}{{ /lessons }}{{ /lms_outline }}', [], trusted: true);
+
+    // Expect the request flagged, so the guard keeps the page out of every cache however the template is built
+    expect(request()->attributes->get(EnrollmentGuard::PER_USER))->toBeTrue();
+});
+
+it("lists the course's own quizzes on the course page, and a lesson's topics under that lesson only", function (): void {
+    // A quiz the course owns
+    outlineEntry(Quizzes::COLLECTION, 'final', ['title' => 'Final', 'owner' => 'course', 'pass_percent' => 80, 'questions' => [
+        ['id' => 'q1', 'type' => 'choice', 'enabled' => true, 'question' => 'Pick', 'question_fieldtype' => 'radio', 'weighted_score_query' => false, 'options' => [
+            ['id' => 'a', 'is_correct' => true, 'label' => 'Right'],
+        ]],
+    ]]);
+    $this->actingAs(enrollmentUser('learner'));
+
+    $page = viewsBody($this->get('/lms_courses/course')->assertOk());
+
+    // Expect the course's quiz, not the lesson's, and the topics under the second lesson alone
+    preg_match_all('/<li class="lms-outline__lesson">.*?<\/li>\s*(?=<li class="lms-outline__lesson">|<\/ol>)/s', $page, $lessons);
+    expect($page)->toContain('data-quiz="final"')->not->toContain('data-quiz="check"')
+        ->and($lessons[0][0])->not->toContain('lms_topics')
+        ->and($lessons[0][2])->not->toContain('lms_topics');
+});
+
 it('draws a lesson page with the way back, its quiz, and the previous and next lessons', function (): void {
     $this->actingAs(enrollmentUser('learner'));
 
@@ -161,6 +210,19 @@ it('draws the locked page inside the site layout when the site has one', functio
         ->and($page)->toContain('<link rel="stylesheet" href="'.e(Stylesheet::url()).'">');
 });
 
+it('finds a layout under layouts/ as Statamic does, and hands it the page title', function (): void {
+    // Name a layout the site keeps under layouts/ only
+    config()->set('aether-lms.views.layout', 'lms-fixture-titled');
+    $this->actingAs(enrollmentUser('learner'));
+
+    $page = viewsBody($this->get('/lms_lessons/three')->assertForbidden());
+
+    // Expect the page in that layout, titled
+    expect($page)->not->toContain('<!DOCTYPE')
+        ->and($page)->toContain('<title>Lesson three: not open yet</title>')
+        ->and($page)->toContain('<div class="lms lms-page lms-locked container py-4">');
+});
+
 it('draws the not-enrolled page naming the enrollment the user needs', function (): void {
     $this->actingAs(enrollmentUser('stranger'));
 
@@ -183,6 +245,18 @@ it('serves the stylesheet, cached for a year at its current version only', funct
         ->and($current->headers->get('Cache-Control'))->toContain('immutable')
         ->and($current->headers->get('X-Content-Type-Options'))->toBe('nosniff')
         ->and($stale->headers->get('Cache-Control'))->toContain('max-age=300')->not->toContain('immutable');
+});
+
+it('serves the stylesheet with no session, so it sets no cookie and leaves the previous page as it was', function (): void {
+    // Visit a lesson, which the session records as the previous page
+    $this->actingAs(enrollmentUser('learner'));
+    $this->get('/lms_lessons/two')->assertOk();
+
+    $css = $this->get(Stylesheet::url())->assertOk();
+
+    // Expect no cookie on the public response, and the lesson still the previous page
+    expect($css->headers->getCookies())->toBe([])
+        ->and(session()->previousUrl())->toEndWith('/lms_lessons/two');
 });
 
 it('links the stylesheet once a page, and not at all when the site styles the views itself', function (): void {

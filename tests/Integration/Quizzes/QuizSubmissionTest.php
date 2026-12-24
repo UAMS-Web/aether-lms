@@ -301,7 +301,15 @@ it('refuses an answer in the wrong shape or too long, using no attempt', functio
 
     // Expect the tag to show the error beside the question
     session()->put('errors', session('errors'));
-    expect(renderQuizTag('written'))->toContain('class="lms-quiz__error"')->not->toContain('The q1 ')->not->toContain('The q2 ');
+    $quiz = renderQuizTag('written');
+    expect($quiz)->toContain('class="lms-quiz__error"')->not->toContain('The q1 ')->not->toContain('The q2 ');
+
+    // Expect each field the error marks invalid to point at an error that is there
+    preg_match_all('/aria-describedby="([^"]+)"/', $quiz, $described);
+    expect($described[1])->not->toBe([]);
+    foreach ($described[1] as $id) {
+        expect($quiz)->toContain('id="'.$id.'"');
+    }
 })->with([
     'a nested free-text answer' => [['q1' => 'Right', 'q2' => ['a' => ['b' => 'c']]], 'q2'],
     'an over-long free-text answer' => [['q1' => 'Right', 'q2' => str_repeat('x', 10001)], 'q2'],

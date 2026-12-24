@@ -27,7 +27,7 @@ The templates link the add-on's small stylesheet, which reads the site's Bootstr
 php artisan vendor:publish --tag=aether-lms-views
 ```
 
-A view in `resources/views/vendor/aether-lms/` replaces the add-on's view of the same name; delete the copies you do not change, so later releases still reach them. A collection whose template was set before this release keeps it: set it to the add-on's template under *Configure* to use these pages. [Tags](Tags.md) lists `lms_outline` and `lms_styles`, which the templates are built from, and every other tag.
+A view in `resources/views/vendor/aether-lms/` replaces the add-on's view of the same name; delete the copies you do not change, so later releases still reach them. A collection whose template was set before this release keeps it: set it to the add-on's template under *Configure* to use these pages. **Note:** in v0.1.0 the `locked` and `not-enrolled` views were whole documents; they are now the content of a page the add-on wraps in the site's layout, so a copy made from v0.1.0 has to drop its `<html>`, `<head>` and `<body>`. [Tags](Tags.md) lists `lms_outline` and `lms_styles`, which the templates are built from, and every other tag.
 
 ## 4. Create a course and its lessons
 
