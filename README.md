@@ -55,6 +55,28 @@ Every read and write goes through `UAMSWeb\Aether\Lms\Records\LearnerRecords`. E
 
 The tables are tested on SQLite, MySQL and PostgreSQL.
 
+## Enrollment
+
+A course's access mode decides who sees its lessons and topics:
+
+| Mode | Who enrolls | Who views lessons and topics |
+| --- | --- | --- |
+| `open` | nobody needs to | anyone |
+| `free` | a signed-in user, themselves | enrolled users and staff |
+| `closed` | staff (a later release) | enrolled users and staff |
+
+Staff are super users and users who may view `lms_courses` entries in the Control Panel. Anyone else who opens a lesson or topic of a `free` or `closed` course gets a page explaining why, with a 403 status, in place of the lesson. A lesson or topic whose course is missing or unpublished is not found. These pages are never stored by Statamic's static cache, so one learner's page is not served to another.
+
+Put the enroll control on a course page with the `lms_enroll` tag:
+
+```antlers
+{{ lms_enroll }}
+```
+
+It shows a signed-in user an enroll button for a `free` course, and a visitor a sign-in link that comes back to the course. The add-on has no sign-in page: set `AETHER_LMS_LOGIN_URL` (default `/login`) to the site's own. Used as a pair, the tag gives its contents `access_mode`, `signed_in`, `enrolled`, `can_enroll`, `enroll_url`, `login_url`, `course_title` and `course_url`. The button posts to `/!/aether-lms/enroll/{course}`, which checks the CSRF token and allows `AETHER_LMS_ENROLL_ATTEMPTS` (default 10) requests a minute per user.
+
+To restyle the control or the explanation page, copy `resources/views/enroll.blade.php` or `not-enrolled.blade.php` to the site's `resources/views/vendor/aether-lms/`.
+
 ## License
 
 MIT. See [`LICENSE`](LICENSE).

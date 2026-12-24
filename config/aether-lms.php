@@ -71,4 +71,24 @@ return [
         'blocks' => (bool) env('AETHER_LMS_BLOCKS', true),
     ],
 
+    /*
+    |--------------------------------------------------------------------------
+    | Enrollment
+    |--------------------------------------------------------------------------
+    |
+    | login_url            Where a visitor is sent to sign in before enrolling.
+    |                      The site's front-end accounts serve it; the add-on
+    |                      has no login page. The add-on appends `redirect`,
+    |                      the path of the course to come back to.
+    |
+    | attempts_per_minute  How many enroll requests one user, or one address
+    |                      for a visitor, may make in a minute.
+    |
+    */
+
+    'enrollment' => [
+        'login_url' => env('AETHER_LMS_LOGIN_URL', '/login'),
+        'attempts_per_minute' => (int) env('AETHER_LMS_ENROLL_ATTEMPTS', 10),
+    ],
+
 ];

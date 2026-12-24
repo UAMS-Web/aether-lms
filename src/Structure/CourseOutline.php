@@ -117,7 +117,7 @@ final class CourseOutline
      * @param  string  $collection  The collection it must be in.
      * @return ?Entry The entry, or null when it is missing, not live or in another collection.
      */
-    private static function live(mixed $entry, string $collection): ?Entry
+    public static function live(mixed $entry, string $collection): ?Entry
     {
         return $entry instanceof Entry && $entry->collectionHandle() === $collection && $entry->status() === 'published' ? $entry : null;
     }
