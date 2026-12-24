@@ -15,14 +15,22 @@ use Statamic\Facades\Entry as Entries;
  * when it is live (published, and not scheduled or expired in a dated collection)
  * and sits in the collection the reference expects. Stepping through a course
  * skips a lesson that is not live, is not a lesson, or names another course.
+ *
+ * On a multi-site install the order is shared: it is the origin course's list,
+ * found by the origin lesson's id, and each entry returned is its localization
+ * in the site of the entry asked about, or the origin entry where that site has
+ * none. A localization that exists but is not live is skipped, not replaced by
+ * its origin. A lesson listed twice is refused when the course is saved
+ * ({@see DistinctLessons}); in a list that holds one anyway, only its first
+ * place counts, so the steps never loop.
  */
 final class CourseOutline
 {
     /**
-     * The live course a lesson belongs to.
+     * The live course a lesson belongs to, in the lesson's site.
      *
-     * @param  Entry  $lesson  A lesson entry.
-     * @return ?Entry The course, or null when the lesson names none or it is missing, not live or not a course.
+     * @param  Entry  $lesson  A lesson entry, or a localization of one.
+     * @return ?Entry The course's localization in the lesson's site, or the course where that site has none; null when the lesson names none or it is missing, not live or not a course.
      */
     public function courseOf(Entry $lesson): ?Entry
     {
@@ -30,10 +38,10 @@ final class CourseOutline
     }
 
     /**
-     * The live lesson a topic belongs to.
+     * The live lesson a topic belongs to, in the topic's site.
      *
-     * @param  Entry  $topic  A topic entry.
-     * @return ?Entry The lesson, or null when the topic names none or it is missing, not live or not a lesson.
+     * @param  Entry  $topic  A topic entry, or a localization of one.
+     * @return ?Entry The lesson's localization in the topic's site, or the lesson where that site has none; null when the topic names none or it is missing, not live or not a lesson.
      */
     public function lessonOf(Entry $topic): ?Entry
     {
@@ -43,7 +51,7 @@ final class CourseOutline
     /**
      * The nearest live lesson of the same course before this one in its course's order.
      *
-     * @param  Entry  $lesson  A lesson entry.
+     * @param  Entry  $lesson  A lesson entry, or a localization of one.
      * @return ?Entry The previous lesson, or null at the start or when the lesson is not in its course.
      */
     public function previousLesson(Entry $lesson): ?Entry
@@ -54,7 +62,7 @@ final class CourseOutline
     /**
      * The nearest live lesson of the same course after this one in its course's order.
      *
-     * @param  Entry  $lesson  A lesson entry.
+     * @param  Entry  $lesson  A lesson entry, or a localization of one.
      * @return ?Entry The next lesson, or null at the end or when the lesson is not in its course.
      */
     public function nextLesson(Entry $lesson): ?Entry
@@ -71,18 +79,19 @@ final class CourseOutline
      */
     private function neighbor(Entry $lesson, int $step): ?Entry
     {
-        // Find the lesson's place in its course's order
+        // Find the lesson's place in the order its origin course sets, by its origin's id, with a repeat kept only at its first place
         $course = $this->courseOf($lesson);
-        $ids = $course instanceof Entry ? self::ids($course->value('lessons')) : [];
-        $position = array_search($lesson->id(), $ids, true);
-        if ($position === false) {
+        $ids = $course instanceof Entry ? array_values(array_unique(self::ids(self::origin($course)->value('lessons')))) : [];
+        $position = array_search(self::origin($lesson)->id(), $ids, true);
+        if (! $course instanceof Entry || $position === false) {
             return null;
         }
 
-        // Walk away from it until a live lesson of the same course turns up
+        // Walk away from it until a live lesson of the same course turns up, in the lesson's site
         for ($index = $position + $step; $index >= 0 && $index < count($ids); $index += $step) {
-            $candidate = self::live(Entries::find($ids[$index]), Structure::LESSONS);
-            if ($candidate instanceof Entry && $this->courseOf($candidate)?->id() === $course->id()) {
+            $candidate = self::live(self::inSite(Entries::find($ids[$index]), $lesson), Structure::LESSONS);
+            $candidateCourse = $candidate instanceof Entry ? $this->courseOf($candidate) : null;
+            if ($candidateCourse instanceof Entry && self::origin($candidateCourse)->id() === self::origin($course)->id()) {
                 return $candidate;
             }
         }
@@ -106,8 +115,39 @@ final class CourseOutline
             return null;
         }
 
-        // Return the entry only when it exists, is live and is in the expected collection
-        return self::live(Entries::find($id), $collection);
+        // Return the entry in the holder's site only when it exists, is live and is in the expected collection
+        return self::live(self::inSite(Entries::find($id), $entry), $collection);
+    }
+
+    /**
+     * The entry a localization localizes, or the entry itself.
+     *
+     * @param  Entry  $entry  An entry.
+     * @return Entry The entry at the root of its localizations.
+     */
+    private static function origin(Entry $entry): Entry
+    {
+        $root = $entry->root();
+
+        return $root instanceof Entry ? $root : $entry;
+    }
+
+    /**
+     * An entry's localization in another entry's site, or its origin where that site has none.
+     *
+     * @param  mixed  $entry  The entry a lookup returned.
+     * @param  Entry  $holder  The entry whose site to look in.
+     * @return mixed The localization, the origin entry, or the lookup's result unchanged when it is not an entry.
+     */
+    private static function inSite(mixed $entry, Entry $holder): mixed
+    {
+        if (! $entry instanceof Entry) {
+            return $entry;
+        }
+
+        $origin = self::origin($entry);
+
+        return $origin->in($holder->locale()) ?? $origin;
     }
 
     /**

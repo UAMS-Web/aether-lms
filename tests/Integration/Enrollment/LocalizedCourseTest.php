@@ -82,3 +82,24 @@ it('refuses a localized lesson to a visitor, and shows it to a user enrolled fro
     $this->get('/fr/lms_lessons/free-lesson')->assertOk();
     $this->get('/fr/lms_topics/free-topic')->assertOk();
 });
+
+it("does not find a lesson whose course is a draft where it was written, though published in the lesson's site", function (): void {
+    // Write an open course in French as a draft, publish its English localization, and save an English lesson in it
+    $course = mustBe(Entry::class, Statamic\Facades\Entry::make(), 'course');
+    $course->collection(Structure::COURSES);
+    $course->locale('fr');
+    $course->id('drafted');
+    $course->slug('drafted');
+    $course->published(false);
+    $course->data(['title' => 'Drafted', 'access_mode' => 'open', 'lessons' => ['drafted-lesson']]);
+    $course->save();
+
+    $english = mustBe(Entry::class, $course->makeLocalization('en'), 'drafted in English');
+    $english->id('drafted-en');
+    $english->published(true);
+    $english->save();
+    outlineEntry(Structure::LESSONS, 'drafted-lesson', ['course' => 'drafted']);
+
+    // Expect the lesson not found, as its course is unpublished
+    $this->get('/lms_lessons/drafted-lesson')->assertNotFound();
+});
