@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace UAMSWeb\Aether\Lms\Certificates;
 
+use Illuminate\Support\Facades\Log;
 use Statamic\Entries\Entry;
 use Statamic\Facades\Blueprint;
 use Statamic\Facades\Collection;
@@ -82,6 +83,49 @@ final class Certificates
 
             return $entry instanceof Entry ? CourseAccess::entryId(CourseAccess::origin($entry)) : $id;
         }, $ids);
+    }
+
+    /**
+     * The timezone a new certificate's date is printed in: `certificates.timezone`, or the application's.
+     *
+     * A value PHP does not know as a timezone is logged and the application's
+     * zone used instead, so a mistyped setting never stops a certificate.
+     *
+     * @return string The timezone identifier, such as `America/Chicago`.
+     */
+    public static function timezone(): string
+    {
+        // Take the configured zone, saying so when it is not one PHP knows
+        $zone = config('aether-lms.certificates.timezone');
+        if (is_string($zone) && $zone !== '') {
+            if (self::isTimezone($zone)) {
+                return $zone;
+            }
+
+            Log::warning('Aether LMS printed a certificate date in the application timezone: aether-lms.certificates.timezone is not a timezone PHP knows.', ['timezone' => $zone]);
+        }
+
+        // Fall back to the application's zone
+        $application = config('app.timezone');
+
+        return is_string($application) && $application !== '' ? $application : 'UTC';
+    }
+
+    /**
+     * Whether PHP accepts a timezone by this name, including an alias such as `US/Central` where the server's timezone database holds it.
+     *
+     * @param  string  $zone  The name.
+     * @return bool True when PHP accepts it.
+     */
+    public static function isTimezone(string $zone): bool
+    {
+        try {
+            new \DateTimeZone($zone);
+
+            return true;
+        } catch (\Exception) {
+            return false;
+        }
     }
 
     /**

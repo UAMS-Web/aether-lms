@@ -16,7 +16,7 @@
                 <dt>Course</dt>
                 <dd>{{ $course_title }}</dd>
                 <dt>Completed on</dt>
-                <dd>{{ $completed_on }}</dd>
+                <dd lang="{{ $completed_lang }}">{{ $completed_on }}</dd>
             </dl>
         @else
             <p>No certificate has the code <code>{{ $code }}</code>. Check that it was typed as printed on the certificate.</p>

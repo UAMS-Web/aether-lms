@@ -42,7 +42,8 @@ Each switch is on by default, and a switch missing from a published copy counts 
 | Key | Environment variable | Default | Effect |
 | --- | --- | --- | --- |
 | `certificates.disk` | `AETHER_LMS_CERTIFICATE_DISK` | `local` | The filesystem disk rendered PDFs are stored on, under `aether-lms/certificates/`. Keep it private: the download route checks who asks, and a public disk would not. |
-| `certificates.date_format` | `AETHER_LMS_CERTIFICATE_DATE_FORMAT` | `F j, Y` | The PHP date format of `{completion_date}`, with the month in the course's site language. |
+| `certificates.date_format` | `AETHER_LMS_CERTIFICATE_DATE_FORMAT` | `F j, Y` | The PHP date format of `{completion_date}`, with the month in the certificate's language: that of the course localization the learner completed, or the origin course's when that localization's site names none. |
+| `certificates.timezone` | `AETHER_LMS_CERTIFICATE_TIMEZONE` | empty (the application's timezone) | The timezone `{completion_date}` is printed in, for example `America/Chicago`. A value PHP does not know as a timezone is logged as a warning and the application's timezone used. Each certificate keeps the zone it was issued in, so a change alters new certificates only. |
 | `certificates.logo_container` | `AETHER_LMS_CERTIFICATE_LOGO_CONTAINER` | empty | The asset container a template's logo is picked from. Empty uses the site's only container; a site with several and none named gets no logo field. |
 | `certificates.browsershot.node_binary` | `AETHER_LMS_NODE_BINARY` | empty | The Node command, when Browsershot does not find `node` on its own. |
 | `certificates.browsershot.npm_binary` | `AETHER_LMS_NPM_BINARY` | empty | The npm command, likewise. |

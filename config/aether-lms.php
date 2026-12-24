@@ -156,7 +156,15 @@ return [
     |                      private: the download route checks who asks.
     |
     | date_format          How the completion date is printed, as a PHP date
-    |                      format, with the month in the course's language.
+    |                      format, with the month in the certificate's language:
+    |                      that of the course localization the learner
+    |                      completed, or the origin course's.
+    |
+    | timezone             The timezone the completion date is printed in, such
+    |                      as America/Chicago. Empty uses the application's
+    |                      timezone. Each certificate keeps the zone it was
+    |                      issued in, so changing this alters new certificates
+    |                      only.
     |
     | logo_container       The asset container a template's logo is picked
     |                      from. Empty uses the site's only container; a site
@@ -178,6 +186,7 @@ return [
     'certificates' => [
         'disk' => env('AETHER_LMS_CERTIFICATE_DISK', 'local'),
         'date_format' => env('AETHER_LMS_CERTIFICATE_DATE_FORMAT', 'F j, Y'),
+        'timezone' => env('AETHER_LMS_CERTIFICATE_TIMEZONE'),
         'logo_container' => env('AETHER_LMS_CERTIFICATE_LOGO_CONTAINER'),
         'requests_per_minute' => (int) env('AETHER_LMS_CERTIFICATE_REQUESTS', 30),
         'browsershot' => [

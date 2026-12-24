@@ -13,6 +13,7 @@ use Statamic\Entries\Entry;
 use Statamic\Facades\User;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 use UAMSWeb\Aether\Forms\Settings\Scoring\Quiz\QuizQuestionResult;
+use UAMSWeb\Aether\Lms\Certificates\CertificateDocument;
 use UAMSWeb\Aether\Lms\Enrollment\CourseAccess;
 use UAMSWeb\Aether\Lms\Enrollment\EnrollmentState;
 use UAMSWeb\Aether\Lms\Tags\LmsQuiz;
@@ -170,6 +171,9 @@ final readonly class QuizController
 
         // Send a visitor to sign in, asking to come back to the page they submitted from
         $back = self::backPath($request) ?? CourseAccess::url($course) ?? '/';
+        // Name the site of the page the form was sent from, for a certificate this completion issues
+        CertificateDocument::completingFrom(url()->previous());
+
         $user = User::current();
         if ($user === null) {
             return redirect(EnrollmentState::loginUrl($back));

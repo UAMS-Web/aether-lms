@@ -32,7 +32,7 @@
                     {{ certificates }}
                         <li class="lms-dashboard__certificate-item">
                             <a href="{{ download_url | sanitize }}">{{ course_title | sanitize }}<span class="sr-only">, certificate</span></a>
-                            <span class="lms-dashboard__meta">Completed <time datetime="{{ completed_at format='Y-m-d' }}">{{ completed_at format="F j, Y" }}</time>. <a href="{{ verify_url | sanitize }}">Verification page<span class="sr-only"> for {{ course_title | sanitize }}</span></a></span>
+                            <span class="lms-dashboard__meta">Completed <time datetime="{{ completed_date | sanitize }}">{{ completed_on | sanitize }}</time>. <a href="{{ verify_url | sanitize }}">Verification page<span class="sr-only"> for {{ course_title | sanitize }}</span></a></span>
                         </li>
                     {{ /certificates }}
                 </ul>

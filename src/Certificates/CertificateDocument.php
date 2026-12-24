@@ -4,17 +4,23 @@ declare(strict_types=1);
 
 namespace UAMSWeb\Aether\Lms\Certificates;
 
+use Carbon\CarbonImmutable;
 use Illuminate\Contracts\Cache\LockTimeoutException;
 use Illuminate\Contracts\Filesystem\Filesystem;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 use League\Flysystem\FilesystemException;
 use Statamic\Assets\Asset;
 use Statamic\Entries\Entry;
 use Statamic\Facades\Entry as Entries;
+use Statamic\Facades\Site;
 use Statamic\Fields\Value;
-use Statamic\Sites\Site;
+use Statamic\Sites\Site as SiteObject;
+use UAMSWeb\Aether\Lms\Enrollment\CourseAccess;
 use UAMSWeb\Aether\Lms\Records\IssuedCertificate;
+use UAMSWeb\Aether\Lms\Structure\CourseOutline;
+use UAMSWeb\Aether\Lms\Structure\Structure;
 
 /**
  * Builds an issued certificate's HTML from its template, and its PDF, which is stored after the first render.
@@ -22,8 +28,8 @@ use UAMSWeb\Aether\Lms\Records\IssuedCertificate;
  * The PDF is rendered the first time it is downloaded rather than when the
  * course is completed, so a slow or failing browser never holds up or breaks the
  * request that completed the course; every later download serves the stored
- * file. What the certificate says (name, course title, completion date) was
- * fixed when it was issued.
+ * file. What the certificate says (name, course title, completion date, and
+ * the language and timezone the date is printed in) was fixed when it was issued.
  */
 final readonly class CertificateDocument
 {
@@ -31,6 +37,11 @@ final readonly class CertificateDocument
      * The heading used when the certificate's template has been deleted or has none.
      */
     public const string DEFAULT_HEADING = 'Certificate of Completion';
+
+    /**
+     * The request attribute naming the site whose page a completion was submitted from.
+     */
+    public const string COMPLETED_IN = 'aether-lms.completed-in-site';
 
     /**
      * The body used when the certificate's template has been deleted or has none.
@@ -194,6 +205,11 @@ final readonly class CertificateDocument
     /**
      * The completion date as the certificate prints it: `aether-lms.certificates.date_format`, December 24, 2026 by default.
      *
+     * The date is printed in the timezone kept when the certificate was issued, so
+     * the PDF, the verification page and the learner's pages agree whatever the
+     * setting says later; a certificate issued before the zone was kept prints in
+     * the application's timezone, as it always did.
+     *
      * @param  IssuedCertificate  $certificate  The certificate.
      * @param  string  $lang  The language the month is written in.
      * @return string The date.
@@ -202,7 +218,33 @@ final readonly class CertificateDocument
     {
         $format = config('aether-lms.certificates.date_format');
 
-        return $certificate->completed_at->settings(['locale' => $lang])->translatedFormat(is_string($format) && $format !== '' ? $format : 'F j, Y');
+        return self::completedAt($certificate)->settings(['locale' => $lang])->translatedFormat(is_string($format) && $format !== '' ? $format : 'F j, Y');
+    }
+
+    /**
+     * When the learner completed the course, in the timezone the certificate was issued in.
+     *
+     * A certificate issued before the zone was kept, or whose kept zone PHP no
+     * longer knows, is in the application's timezone; the second is logged, since
+     * the date it prints may then differ from its stored PDF.
+     *
+     * @param  IssuedCertificate  $certificate  The certificate.
+     * @return CarbonImmutable The completion time.
+     */
+    public static function completedAt(IssuedCertificate $certificate): CarbonImmutable
+    {
+        $zone = $certificate->timezone;
+        if (! is_string($zone) || $zone === '') {
+            return $certificate->completed_at;
+        }
+
+        if (! Certificates::isTimezone($zone)) {
+            Log::warning('Aether LMS printed a certificate date in the application timezone: the timezone it was issued in is not one PHP knows.', ['code' => $certificate->code, 'timezone' => $zone]);
+
+            return $certificate->completed_at;
+        }
+
+        return $certificate->completed_at->setTimezone($zone);
     }
 
     /**
@@ -236,18 +278,87 @@ final readonly class CertificateDocument
     }
 
     /**
-     * The language a certificate is written in: its course's site's, or the application's when the course is gone.
+     * The language a certificate is written in: the one kept when it was issued.
+     *
+     * A certificate issued before the language was kept is written in its course's
+     * site language, as it always was, or the application's when the course is gone.
      *
      * @param  IssuedCertificate  $certificate  The certificate.
      * @return string The language, such as `en`.
      */
     public static function lang(IssuedCertificate $certificate): string
     {
-        $course = Entries::find($certificate->course_id);
-        $site = $course instanceof Entry ? $course->site() : null;
-        $lang = $site instanceof Site ? $site->lang() : null;
+        if (is_string($certificate->lang) && $certificate->lang !== '') {
+            return $certificate->lang;
+        }
 
-        return is_string($lang) && $lang !== '' ? $lang : str_replace('_', '-', app()->getLocale());
+        $course = Entries::find($certificate->course_id);
+
+        return self::siteLang($course instanceof Entry ? $course->site() : null) ?? self::applicationLang();
+    }
+
+    /**
+     * Remember, for this request, the site of the page a completion was submitted from.
+     *
+     * The complete and quiz forms post to action routes, which Statamic serves
+     * in the default site whatever page they came from, so the controllers name
+     * the site the way Statamic's own form controller does: by the address of
+     * the page that sent the form.
+     *
+     * @param  string  $url  The page's address.
+     */
+    public static function completingFrom(string $url): void
+    {
+        $site = Site::findByUrl($url);
+        if ($site instanceof SiteObject) {
+            request()->attributes->set(self::COMPLETED_IN, $site->handle());
+        }
+    }
+
+    /**
+     * The language a certificate for a course is issued in now: that of the
+     * course's localization in the site whose page completed it, or the origin
+     * course's when no page named a site (a certificate issued later, from a
+     * tag), or that localization is missing, not live, or its site names no
+     * language.
+     *
+     * @param  Entry  $course  The course, as written.
+     * @return string The language, such as `fr`.
+     */
+    public static function langFor(Entry $course): string
+    {
+        // Take the live localization in the site the completion was submitted from
+        $handle = request()->attributes->get(self::COMPLETED_IN);
+        $localized = is_string($handle) ? $course->in($handle) : null;
+        $localized = $localized instanceof Entry ? CourseOutline::live($localized, Structure::COURSES) : null;
+
+        $lang = $localized instanceof Entry ? self::siteLang($localized->site()) : null;
+
+        // Fall back to the origin course's site, then the application's
+        return $lang ?? self::siteLang(CourseAccess::origin($course)->site()) ?? self::applicationLang();
+    }
+
+    /**
+     * A site's language.
+     *
+     * @param  mixed  $site  The site, or anything else when there is none.
+     * @return ?string The language, or null when there is no site or it names none.
+     */
+    private static function siteLang(mixed $site): ?string
+    {
+        $lang = $site instanceof SiteObject ? $site->lang() : null;
+
+        return is_string($lang) && $lang !== '' ? $lang : null;
+    }
+
+    /**
+     * The application's language, as a language tag.
+     *
+     * @return string The language, such as `en`.
+     */
+    private static function applicationLang(): string
+    {
+        return str_replace('_', '-', app()->getLocale());
     }
 
     /**
