@@ -7,6 +7,7 @@ declare(strict_types=1);
 namespace UAMSWeb\Aether\Lms\Certificates;
 
 use Illuminate\Support\Facades\Date;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Statamic\Auth\User;
 use Statamic\Entries\Entry;
@@ -117,9 +118,11 @@ final class CertificateIssuer
      */
     public function issueOrLog(Enrollment $enrollment): ?IssuedCertificate
     {
-        // Catch everything: a database error, every code taken, or a site's own listener on CertificateIssued
+        // Catch everything: a database error, every code taken, or a site's own listener on CertificateIssued.
+        // Issue inside a transaction, a savepoint when one is open, so a failed query is rolled back alone
+        // and does not leave PostgreSQL refusing the rest of the request's transaction.
         try {
-            return $this->issue($enrollment);
+            return DB::transaction(fn (): ?IssuedCertificate => $this->issue($enrollment));
         } catch (\Throwable $throwable) {
             Log::error('Aether LMS could not issue a certificate.', ['user_id' => $enrollment->user_id, 'course_id' => $enrollment->course_id, 'error' => $throwable->getMessage()]);
 
