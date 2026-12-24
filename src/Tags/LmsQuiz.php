@@ -24,7 +24,9 @@ use UAMSWeb\Aether\Lms\Quizzes\QuizTaking;
  * It renders the add-on's `quiz` view. A choice question is rendered as a
  * `quiz` field through aether-form-settings' own field view, the one a quiz form
  * uses, so only the answer labels reach the page; a free-text question is
- * rendered as a textarea field the same way. In place of the form, a visitor
+ * rendered as a textarea field the same way. Those views draw only the inputs,
+ * so the `quiz` view prints each question's text and error itself, as a form
+ * template does. In place of the form, a visitor
  * sees a sign-in link, a user who may not view the quiz's course sees why, and
  * a user at the attempt limit sees that they have no attempts left. It renders
  * nothing when quizzes are switched off or the id names no live quiz with a
@@ -93,7 +95,7 @@ final class LmsQuiz extends Tags
      * Each question, rendered as a form field.
      *
      * @param  Entry  $quiz  The quiz entry.
-     * @return list<array{handle: string, question: string, type: string, field: string}> The questions in order.
+     * @return list<array{handle: string, id: string, question: string, type: string, error: ?string, field: string}> The questions in order, each with the error a rejected submission left on it.
      */
     private function questions(Entry $quiz): array
     {
@@ -111,8 +113,16 @@ final class LmsQuiz extends Tags
             }
 
             $field = new Field($handle, $config);
-            $renderable = $this->getRenderableField($field, self::ERROR_BAG)['field'] ?? null;
-            $questions[] = ['handle' => $handle, 'question' => $text, 'type' => (string) $type, 'field' => $renderable instanceof RenderableField ? $renderable->toHtml() : ''];
+            $data = $this->getRenderableField($field, self::ERROR_BAG);
+            $renderable = $data['field'] ?? null;
+            $questions[] = [
+                'handle' => $handle,
+                'id' => is_string($data['id'] ?? null) ? $data['id'] : $handle,
+                'question' => $text,
+                'type' => (string) $type,
+                'error' => is_string($data['error'] ?? null) ? $data['error'] : null,
+                'field' => $renderable instanceof RenderableField ? $renderable->toHtml() : '',
+            ];
         }
 
         return $questions;

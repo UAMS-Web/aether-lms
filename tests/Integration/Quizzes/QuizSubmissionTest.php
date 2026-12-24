@@ -255,6 +255,7 @@ it('renders each choice question through the form-settings quiz field, with the 
         ->and($html)->toContain('name="q1"')
         ->and($html)->toContain('value="Right"')
         ->and($html)->toContain('value="Wrong"')
+        ->and($html)->toContain('<legend class="lms-quiz__question-text">Pick the right one</legend>')
         ->and($html)->not->toContain('is_correct')
         ->and($html)->not->toContain('Right is right.');
 });
@@ -286,6 +287,10 @@ it('refuses an answer in the wrong shape or too long, using no attempt', functio
     // Expect a return to the page with the error on that question, and no attempt
     $response->assertRedirect('/lms_courses/open')->assertSessionHasErrors([$field], null, 'aether-lms-quiz');
     expect(QuizAttempt::query()->count())->toBe(0);
+
+    // Expect the tag to show the error beside the question
+    session()->put('errors', session('errors'));
+    expect(renderQuizTag('written'))->toContain('class="lms-quiz__error"');
 })->with([
     'a nested free-text answer' => [['q1' => 'Right', 'q2' => ['a' => ['b' => 'c']]], 'q2'],
     'an over-long free-text answer' => [['q1' => 'Right', 'q2' => str_repeat('x', 10001)], 'q2'],
@@ -318,6 +323,8 @@ it('takes a list of labels for a checkbox question, and refuses anything else in
     expect(QuizAttempt::query()->count())->toBe($taken ? 1 : 0);
 })->with([
     'a list of labels' => [['A', 'B'], true],
+    'a list with the blank entry the checkbox view sends' => [['', 'A'], true],
+    'only the blank entry' => [[''], true],
     'a nested list' => [[['A']], false],
 ]);
 

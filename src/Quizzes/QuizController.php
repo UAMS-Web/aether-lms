@@ -94,11 +94,17 @@ final readonly class QuizController
     {
         // Name the shape each question's answer takes
         $questions = QuizScoring::questions($quiz);
+        $input = $request->only(array_keys($questions));
         $rules = [];
         foreach ($questions as $handle => $question) {
             if (($question['type'] ?? null) === 'free_text') {
                 $rules[$handle] = ['nullable', 'string', 'max:'.self::MAX_TEXT];
             } elseif (($question['question_fieldtype'] ?? 'radio') === 'checkboxes') {
+                // Statamic's checkbox view sends a blank entry ahead of the boxes ticked, so an empty list still arrives
+                if (is_array($input[$handle] ?? null)) {
+                    $input[$handle] = array_values(array_filter($input[$handle], static fn (mixed $value): bool => $value !== null && $value !== ''));
+                }
+
                 $rules[$handle] = ['nullable', 'array', 'max:'.self::MAX_CHOICES];
                 $rules[$handle.'.*'] = ['string', 'max:'.self::MAX_LABEL];
             } else {
@@ -108,7 +114,7 @@ final readonly class QuizController
 
         // Check the submission, returning the learner to the quiz with the errors
         try {
-            $valid = Validator::make($request->only(array_keys($questions)), $rules)->validateWithBag(LmsQuiz::ERROR_BAG);
+            $valid = Validator::make($input, $rules)->validateWithBag(LmsQuiz::ERROR_BAG);
         } catch (ValidationException $validationException) {
             throw $validationException->redirectTo($back);
         }

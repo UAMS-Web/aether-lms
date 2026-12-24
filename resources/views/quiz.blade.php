@@ -48,9 +48,13 @@
         <form method="POST" action="{{ $submit_url }}" class="lms-quiz__form">
             @csrf
             @foreach ($questions as $question)
-                <div class="lms-quiz__question" data-type="{{ $question['type'] }}">
+                <fieldset class="lms-quiz__question" data-type="{{ $question['type'] }}">
+                    <legend class="lms-quiz__question-text">{{ $question['question'] }}</legend>
                     {!! $question['field'] !!}
-                </div>
+                    @if ($question['error'])
+                        <p class="lms-quiz__error" role="alert">{{ $question['error'] }}</p>
+                    @endif
+                </fieldset>
             @endforeach
             <button type="submit">Submit answers</button>
         </form>
