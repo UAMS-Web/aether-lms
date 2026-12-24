@@ -4,7 +4,10 @@ declare(strict_types=1);
 
 namespace UAMSWeb\Aether\Lms;
 
+use Illuminate\Console\Command;
 use Statamic\Providers\AddonServiceProvider;
+use UAMSWeb\Aether\Lms\Console\InstallCollections;
+use UAMSWeb\Aether\Lms\Structure\Structure;
 
 /**
  * Service provider for the add-on.
@@ -38,10 +41,20 @@ class ServiceProvider extends AddonServiceProvider
     ];
 
     /**
+     * The Artisan commands the add-on registers.
+     *
+     * @var list<class-string<Command>>
+     */
+    protected $commands = [
+        InstallCollections::class,
+    ];
+
+    /**
      * Boot the add-on once Statamic has booted.
      */
     public function bootAddon(): void
     {
-        // Register the add-on's behavior here
+        // Serve the course, lesson and topic blueprints, unless the structure feature is off
+        Structure::registerBlueprints();
     }
 }

@@ -95,3 +95,13 @@ Oldest first, one entry per closed decision, so **a new entry is appended to the
 **Rejected.** Waiting for UAMS legal before declaring a license.
 
 **Companion.** `UAMS-Web/aether-sso#23`.
+
+## 2026-12-23: The add-on serves the course blueprints, and a command creates the collections (#5)
+
+**Decision.** The blueprints of `lms_courses`, `lms_lessons` and `lms_topics` ship in `resources/collection-blueprints` and are served under each collection's own namespace. The collections are created in the site's content by `php artisan aether-lms:install-collections`, which creates only the missing ones. Lesson order is the course's `lessons` field, and topic order is the lesson's `topics` field. The development install requires `uams-web/patches-statamic-cms` for `statamic-blueprint-namespace-slash.patch`, without which Statamic 6.43 cannot read a blueprint served this way.
+
+**Why.** A Stache store reads one directory, so an add-on cannot serve a collection from its own folder. Serving the blueprints keeps their handles and fields in this repository while the site owns the collection and its entries.
+
+**Rejected.** Saving the collections when the add-on boots: that writes into a deployed site's content on every environment. Registering them in memory on every request: no Statamic API offers that to an add-on, since the store reads only the content directory. Ordering lessons by a `sort` value on each lesson: the course would not show its own order.
+
+**Companion.** `UAMS-Web/aether-knowledge-base`, which serves its blueprints the same way.

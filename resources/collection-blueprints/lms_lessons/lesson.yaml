@@ -1,0 +1,38 @@
+title: Lesson
+tabs:
+  main:
+    display: Main
+    sections:
+      -
+        fields:
+          -
+            handle: title
+            field:
+              type: text
+              required: true
+              display: Title
+              validate:
+                - required
+          -
+            handle: course
+            field:
+              type: entries
+              display: Course
+              max_items: 1
+              collections:
+                - lms_courses
+              mode: default
+              validate:
+                - required
+          -
+            handle: topics
+            field:
+              type: entries
+              display: Topics
+              instructions: 'The topics in the order a learner takes them.'
+              collections:
+                - lms_topics
+              mode: default
+          -
+            handle: page_builder
+            field: 'aether-page-builder::page_builder.page_builder'

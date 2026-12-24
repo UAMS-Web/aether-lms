@@ -1,0 +1,29 @@
+title: Topic
+tabs:
+  main:
+    display: Main
+    sections:
+      -
+        fields:
+          -
+            handle: title
+            field:
+              type: text
+              required: true
+              display: Title
+              validate:
+                - required
+          -
+            handle: lesson
+            field:
+              type: entries
+              display: Lesson
+              max_items: 1
+              collections:
+                - lms_lessons
+              mode: default
+              validate:
+                - required
+          -
+            handle: page_builder
+            field: 'aether-page-builder::page_builder.page_builder'

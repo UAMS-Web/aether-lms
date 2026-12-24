@@ -1,0 +1,5 @@
+title: IPTC Digital Source Type
+fields:
+- handle: digital_source_type_video
+  field:
+    type: text
