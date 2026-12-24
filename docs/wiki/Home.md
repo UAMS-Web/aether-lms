@@ -21,7 +21,7 @@ This wiki holds the walkthrough, the task guides, troubleshooting and the refere
 ## Reference
 
 - [Configuration](Configuration.md): the feature switches, the rate limits and the certificate settings.
-- [Tags](Tags.md): `lms_enroll`, `lms_complete`, `lms_progress`, `lms_quiz`, `lms_course_list`, `lms_course_progress` and `lms_certificate`.
+- [Tags](Tags.md): `lms_enroll`, `lms_complete`, `lms_progress`, `lms_quiz`, `lms_course_list`, `lms_course_progress`, `lms_certificate` and `lms_dashboard`.
 - [Commands, routes and events](Commands-routes-and-events.md): the Artisan commands, the routes the controls post to, the database tables and the events.
 
 ## Project

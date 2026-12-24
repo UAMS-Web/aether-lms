@@ -165,6 +165,10 @@ npx puppeteer browsers install chrome-headless-shell
 
 run in the site's root, with Node 22 or later. Where Browsershot cannot find Node, npm, the `node_modules` holding Puppeteer or the browser on its own, name them in `certificates.browsershot`; a container that cannot run Chromium's sandbox needs `no_sandbox`. When a PDF cannot be rendered, the download answers 503 with a page saying the certificate is safe, and the error is logged with its code. To restyle the certificate, copy `resources/views/certificate.blade.php` to the site's `resources/views/vendor/aether-lms/`, keeping its `lang` attribute, title and heading. Revoking, reissuing and emailing certificates are not part of this release.
 
+## Learner dashboard
+
+While `features.dashboard` and `features.structure` are on, `{{ lms_dashboard }}` gives a signed-in learner one place to see what they are enrolled in: each course with its progress, the next lesson to take or the date it was completed and its certificate link, then the certificates they have earned and their latest quiz attempts. Place it on a page of its own, below the page's `h1`. It renders the add-on's `dashboard` view, which a site overrides at `resources/views/vendor/aether-lms/dashboard.antlers.html`, and as a pair gives the same values to the site's own markup. It shows a visitor nothing, and a page that renders it is sent uncacheable. The [Tags](https://github.com/UAMS-Web/aether-lms/wiki/Tags#lms_dashboard) page lists its values.
+
 ## License
 
 MIT. See [`LICENSE`](LICENSE).

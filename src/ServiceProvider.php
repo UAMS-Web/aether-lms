@@ -39,6 +39,7 @@ use UAMSWeb\Aether\Lms\Tags\LmsCertificate;
 use UAMSWeb\Aether\Lms\Tags\LmsComplete;
 use UAMSWeb\Aether\Lms\Tags\LmsCourseList;
 use UAMSWeb\Aether\Lms\Tags\LmsCourseProgress;
+use UAMSWeb\Aether\Lms\Tags\LmsDashboard;
 use UAMSWeb\Aether\Lms\Tags\LmsEnroll;
 use UAMSWeb\Aether\Lms\Tags\LmsProgress;
 use UAMSWeb\Aether\Lms\Tags\LmsQuiz;
@@ -95,6 +96,7 @@ class ServiceProvider extends AddonServiceProvider
         LmsComplete::class,
         LmsCourseList::class,
         LmsCourseProgress::class,
+        LmsDashboard::class,
         LmsEnroll::class,
         LmsProgress::class,
         LmsQuiz::class,

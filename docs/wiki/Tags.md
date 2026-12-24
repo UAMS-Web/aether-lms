@@ -1,4 +1,4 @@
-The Antlers tags that put the add-on on a page. `lms_complete`, `lms_progress`, `lms_quiz`, `lms_course_progress` and `lms_certificate` draw something different for each user, so a page that renders any of them is sent with `X-Statamic-Uncacheable` and `Cache-Control: private, no-store`, and the static cache never stores it. `lms_course_list` marks its page only when it lists a `free` or `closed` course, and `lms_enroll` does not mark its page itself: the course's own page is kept out of the cache only when the course is `free` or `closed` (see below). To restyle `lms_enroll`, `lms_complete` or `lms_quiz`, copy its view from the add-on's `resources/views/` to the site's `resources/views/vendor/aether-lms/`.
+The Antlers tags that put the add-on on a page. `lms_complete`, `lms_progress`, `lms_quiz`, `lms_course_progress`, `lms_certificate` and `lms_dashboard` draw something different for each user, so a page that renders any of them is sent with `X-Statamic-Uncacheable` and `Cache-Control: private, no-store`, and the static cache never stores it. `lms_course_list` marks its page only when it lists a `free` or `closed` course, and `lms_enroll` does not mark its page itself: the course's own page is kept out of the cache only when the course is `free` or `closed` (see below). To restyle `lms_enroll`, `lms_complete`, `lms_quiz` or `lms_dashboard`, copy its view from the add-on's `resources/views/` to the site's `resources/views/vendor/aether-lms/`.
 
 ## lms_enroll
 
@@ -93,3 +93,23 @@ The signed-in learner's certificate for a course. Alone it renders the download 
 ```
 
 Without a `course` parameter it takes the course of the page it is on: a course, or a lesson or topic of one. It gives `issued`, `code`, `completed_on` (the completion date as the certificate prints it), `download_url` and `verify_url`; all but `issued` are empty when the user has no certificate. A learner who completed the course and has no certificate, because issuing it failed or the template was published later, is issued one when the tag is drawn. It draws nothing while the `certificates` or `structure` switch is off, or when there is no live course. On a lesson or topic page it finds the course through progress, so with the `progress` switch off it needs `course`. See [Issuing certificates](Issuing-certificates.md).
+
+## lms_dashboard
+
+The signed-in learner's dashboard: the courses they are enrolled in with their progress, the certificates they have earned and their latest quiz attempts. Alone it renders the add-on's view, which a site overrides at `resources/views/vendor/aether-lms/dashboard.antlers.html`; as a pair it gives the values below to the site's own markup.
+
+```antlers
+{{ lms_dashboard }}
+{{ lms_dashboard attempts="10" }}
+    {{ courses }}
+        <a href="{{ course_url }}">{{ course_title | sanitize }}</a>: {{ percent }}%
+        {{ if is_complete }}completed {{ completed_at format="F j, Y" }}{{ elseif next_lesson_url }}<a href="{{ next_lesson_url }}">Continue</a>{{ /if }}
+    {{ /courses }}
+{{ /lms_dashboard }}
+```
+
+- `courses`: one row per enrollment in a live course, the latest enrollment first, leaving out a course in progress the learner may no longer open (as when they left the user group that enrolled them), with `course_id`, `course_title`, `course_url`, `percent`, `completed_lessons`, `total_lessons`, `is_complete`, `enrolled_at`, `completed_at`, `next_lesson_title` and `next_lesson_url` (the first lesson not yet completed, empty once the course is), and `certificate_url` (the download address once a certificate is issued). The course and its next lesson are shown as the current site's localization where that is live, and as written otherwise. `course_count` is how many there are.
+- `certificates`: every certificate issued to the learner, newest first, with `code`, `course_title` (as the certificate was issued), `completed_at`, `issued_at`, `download_url` and `verify_url`. Empty, and `certificates_enabled` false, while the `certificates` switch is off.
+- `attempts`: the learner's latest attempts at quizzes that still exist, newest first, up to `attempts` (5 by default), with `quiz_title`, `quiz_url` and `quiz_page_title` (the lesson, topic or course the quiz is taken on), `percentage`, `passed`, `pending_review` and `submitted_at`. Empty, and `quizzes_enabled` false, while the `quizzes` switch is off or `attempts` is `0`.
+
+Dates are given as dates, for the view to format with `format`. The add-on's view prints each section under a second-level heading, so place the tag below the page's own `h1`, and shows a short sentence for a section with nothing in it. Like `lms_course_progress`, the tag completes an enrollment whose lessons are all done, and like `lms_certificate` it issues a completed course's missing certificate. It draws nothing for a visitor, or while the `dashboard` or `structure` switch is off. Do not wrap it in `{{ cache }}`, which would store one learner's dashboard for everyone. With `progress` off, it completes nothing and its counts read only the completions already recorded.
