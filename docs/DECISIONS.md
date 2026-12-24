@@ -129,3 +129,17 @@ Oldest first, one entry per closed decision, so **a new entry is appended to the
 **Why.** Nothing recorded needs a site to sequence a course differently, and one shared order spares editors a re-order on every site. Position alone cannot say which of two places a learner is at, so a repeat is refused rather than interpreted.
 
 **Rejected.** A per-site order: it needs the field localizable, lets each site's list drift, and costs every site a re-order. Accepting a repeat and choosing an occurrence when navigating. If a site later needs its own sequence, that is a new decision with the per-site order's cost.
+
+## 2026-12-24: A certificate is a stored PDF rendered by a headless browser through Browsershot (#11)
+
+<!-- cspell:ignore dompdf -->
+
+**Decision.** Josh chose on 2026-12-24 that a certificate is rendered from an HTML template to a PDF by a headless browser through `spatie/browsershot`, and the file is stored. `spatie/browsershot` and a headless browser are approved for the issuing ticket only, installed in the builder's own working copy. Every environment that issues certificates needs Node, Puppeteer and a browser binary.
+
+**Why.** Of the three options measured, only a Chromium render gives a PDF that meets the accessibility criterion: tagged (Document, H1, P), language set, title shown, one page and text in reading order. Storing the file lets a certificate be emailed and re-issued.
+
+**Rejected.** A server-rendered PDF from `dompdf/dompdf`: its PDF has a title but no structure tags and no language, so it cannot meet the accessibility criterion without a different library, and its template needed height tuning to stay on one page. A printable page the learner saves as PDF: accessible and dependency-free in Chromium browsers, but nothing is stored, so a certificate cannot be emailed or re-issued, and the file depends on each learner's browser and print settings.
+
+**Measured.** On 2026-12-24 on Windows 11 with PHP 8.4.27, one template, a 61-character name and a 166-character course title. `dompdf/dompdf` 3.1.6 gave a title only (no tags, no language) in 0.7 s, with 11 MB of `vendor` and no binary. A page saved from Chrome or Edge 159 and Browsershot 5.5.5 each gave a tagged PDF with language `en`, the title shown, one page and text in order, at 59 KB; Browsershot took 1.3 s. Browsershot needs Node (22 there), Puppeteer (33 MB) and a browser: the 293 MB headless shell, or 975 MB for the default install of both builds. The sample files stayed in the research working copy, not in the repository.
+
+**Residual.** Not measured: PDF/UA validation (no Java on that machine), a screen reader pass, browser sizes and shared libraries on Linux, and Firefox or Safari. "Accessible" here means tagged, titled, language set and in reading order.
