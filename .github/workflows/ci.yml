@@ -15,6 +15,7 @@ jobs:
         with:
           php-version: '8.4'
       - name: 300 trials, 4 processes each, ensureDirectoryExists on one fresh directory
+        shell: bash {0}
         run: |
           fails=0; trials=0
           for t in $(seq 1 300); do
@@ -39,6 +40,7 @@ jobs:
         with:
           php-version: '8.4'
       - name: 15 parallel runs
+        shell: bash {0}
         run: |
           D=vendor/orchestra/testbench-core/laravel/storage/statamic/search
           failed=0; mk=0
@@ -47,7 +49,8 @@ jobs:
             if [ "${{ matrix.arm }}" = precreated ]; then mkdir -p "$D"; fi
             vendor/bin/pest --parallel --testsuite=Unit,Integration > run.log 2>&1; rc=$?
             n=$(grep -ac 'mkdir(): File exists' run.log)
-            [ $rc -ne 0 ] && failed=$((failed+1)); [ "$n" -gt 0 ] && { mk=$((mk+1)); grep -a -A3 'FAILED' run.log | head -8; }
+            if [ $rc -ne 0 ]; then failed=$((failed+1)); grep -a -A2 'FAILED' run.log | head -6; grep -a 'Tests:' run.log; fi
+            if [ "$n" -gt 0 ]; then mk=$((mk+1)); fi
             echo "run $i rc=$rc mkdir=$n"
           done
           echo "SUITE arm=${{ matrix.arm }} runs=15 failed=$failed with_mkdir=$mk"
