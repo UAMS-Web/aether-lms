@@ -24,7 +24,7 @@ php artisan vendor:publish --tag=aether-lms-config
 
 ## Courses, lessons and topics
 
-The add-on serves the blueprints of three collections: `lms_courses`, `lms_lessons` and `lms_topics`. A course has an access mode (`open`, `free` or `closed`), a summary and its lessons in order. A lesson belongs to one course and lists its topics in order. A topic belongs to one lesson. Lessons and topics are built with the page builder, whose video sets import the `digital_source_type` fieldset from the site itself, as [`aether-shared`'s reference](https://github.com/UAMS-Web/aether-shared/wiki/Reference) describes. A lesson saved without a course, or a topic without a lesson, fails validation.
+The add-on serves the blueprints of three collections: `lms_courses`, `lms_lessons` and `lms_topics`. A course has an access mode (`open`, `free` or `closed`), a summary and its lessons in order. A lesson belongs to one course and lists its topics in order. A topic belongs to one lesson. Lessons and topics are built with the page builder, whose video sets import the `digital_source_type` fieldset from the site itself, as [`aether-shared`'s reference](https://github.com/UAMS-Web/aether-shared/wiki/Reference) describes. A lesson saved without a course, or a topic without a lesson, fails validation, and so does a course that lists one lesson twice. On a multi-site install every site follows the order of the origin course's `lessons`; a lesson's previous and next lessons, and its course, are their localizations in the lesson's site, or the origin entries where that site has none.
 
 The collections themselves live in the site's content, so create them once:
 

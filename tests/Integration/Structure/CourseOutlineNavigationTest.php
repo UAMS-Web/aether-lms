@@ -106,3 +106,18 @@ it('steps over an entry the course lists that is not one of its lessons', functi
     expect(outlineId($this->outline->nextLesson($one)))->toBe('two')
         ->and(outlineId($this->outline->previousLesson($two)))->toBe('one');
 });
+
+it('counts a lesson listed twice at its first place only, so stepping never loops', function (): void {
+    // List one lesson twice, around another, with a fourth after
+    outlineEntry(Structure::COURSES, 'course', ['lessons' => ['a', 'b', 'a', 'c']]);
+    $a = outlineEntry(Structure::LESSONS, 'a', ['course' => 'course']);
+    $b = outlineEntry(Structure::LESSONS, 'b', ['course' => 'course']);
+    $c = outlineEntry(Structure::LESSONS, 'c', ['course' => 'course']);
+
+    // Expect the order a, b, c, with the repeat passed over both ways
+    expect($this->outline->previousLesson($a))->toBeNull()
+        ->and(outlineId($this->outline->nextLesson($a)))->toBe('b')
+        ->and(outlineId($this->outline->previousLesson($b)))->toBe('a')
+        ->and(outlineId($this->outline->nextLesson($b)))->toBe('c')
+        ->and(outlineId($this->outline->previousLesson($c)))->toBe('b');
+});

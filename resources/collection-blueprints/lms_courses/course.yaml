@@ -42,3 +42,5 @@ tabs:
               collections:
                 - lms_lessons
               mode: default
+              validate:
+                - 'new UAMSWeb\Aether\Lms\Structure\DistinctLessons'

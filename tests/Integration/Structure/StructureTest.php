@@ -171,6 +171,26 @@ it('rejects any other course access mode', function (mixed $mode): void {
     expect($errors)->toHaveKey('access_mode');
 })->with(['paid', 'Open', '', null]);
 
+it('rejects a course that lists a lesson twice', function (): void {
+    // Validate a course listing one lesson twice
+    $errors = structureErrors('lms_courses.course', ['title' => 'Course', 'access_mode' => 'open', 'lessons' => ['a', 'b', 'a']]);
+
+    // Expect the lessons rejected, saying why
+    expect($errors)->toHaveKey('lessons')
+        ->and(mustBeArray($errors['lessons'] ?? null, 'the lessons errors'))->toContain('A course can list each lesson only once.');
+});
+
+it('accepts a course whose lessons are each listed once, or none', function (array $lessons): void {
+    // Validate a course with distinct lessons
+    $errors = structureErrors('lms_courses.course', ['title' => 'Course', 'access_mode' => 'open', 'lessons' => $lessons]);
+
+    // Expect it accepted
+    expect($errors)->toBe([]);
+})->with([
+    'three lessons' => [['a', 'b', 'c']],
+    'no lessons' => [[]],
+]);
+
 it('offers exactly the three access modes, open by default', function (): void {
     // Read the access mode field's configuration
     $config = servedField(Structure::COURSES, 'course', 'access_mode')->config();
