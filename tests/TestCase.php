@@ -11,11 +11,18 @@ use UAMSWeb\Aether\Lms\ServiceProvider;
 
 /**
  * Base class for the Integration suite: boots a minimal Statamic through
- * Orchestra Testbench with this add-on's provider registered, and the installed
- * `uams-web/*` add-ons it builds on booted beside it.
+ * Orchestra Testbench with this add-on's provider registered, and every installed
+ * `uams-web/*` add-on (those it requires and theirs) booted beside it.
  */
 abstract class TestCase extends AddonTestCase
 {
+    /**
+     * The installed `uams-web/*` add-ons, once read.
+     *
+     * @var ?array<string, array{id: string, slug: ?string, version: string, namespace: string, autoload: string, provider: class-string}>
+     */
+    private static ?array $requiredAddons = null;
+
     /**
      * The add-on provider Statamic's test case registers before each test.
      *
@@ -59,12 +66,19 @@ abstract class TestCase extends AddonTestCase
      *
      * Statamic's `AddonTestCase` lists only this add-on in the manifest and registers only
      * its provider, so the add-ons it requires would be installed but never booted, and a
-     * blueprint importing one of their fieldsets could not resolve. These are booted too.
+     * blueprint importing one of their fieldsets could not resolve. Every installed
+     * `uams-web/*` add-on is listed, the transitive ones included, in Composer's install
+     * order; the list is read once per process.
      *
      * @return array<string, array{id: string, slug: ?string, version: string, namespace: string, autoload: string, provider: class-string}> Each add-on's manifest entry, keyed by package name.
      */
     public static function requiredAddons(): array
     {
+        // Reuse the list once read, since every test boots the same installed packages
+        if (self::$requiredAddons !== null) {
+            return self::$requiredAddons;
+        }
+
         // Read the packages Composer installed
         /** @var array{packages: list<array{name: string, type?: string, autoload?: array{psr-4?: array<string, string>}, extra?: array{statamic?: array{slug?: string}, laravel?: array{providers?: list<class-string>}}}>} $installed */
         $installed = json_decode((string) file_get_contents(__DIR__.'/../vendor/composer/installed.json'), true, flags: JSON_THROW_ON_ERROR);
@@ -88,7 +102,7 @@ abstract class TestCase extends AddonTestCase
             ];
         }
 
-        return $addons;
+        return self::$requiredAddons = $addons;
     }
 
     /**

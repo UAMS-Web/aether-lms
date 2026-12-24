@@ -216,3 +216,94 @@ it('gives a topic no lesson when its lesson is unpublished, missing or unset', f
     'no lesson set' => [null, true],
     'empty lesson value' => ['', true],
 ]);
+
+/**
+ * Make a collection dated, keeping entries dated on one side of today private.
+ *
+ * @param  string  $handle  The collection handle.
+ * @param  bool  $hideFuture  True to keep future-dated entries private, false to keep past-dated ones private.
+ */
+function outlineDated(string $handle, bool $hideFuture): void
+{
+    $collection = mustBe(StatamicCollection::class, Collection::findByHandle($handle), "collection {$handle}");
+    $collection->dated(true);
+    $collection->futureDateBehavior($hideFuture ? 'private' : 'public');
+    $collection->pastDateBehavior($hideFuture ? 'public' : 'private');
+    $collection->save();
+}
+
+/**
+ * Save a published entry in a dated collection with the given date.
+ *
+ * @param  string  $collection  The collection handle.
+ * @param  string  $id  The entry id, also its slug.
+ * @param  array<string, mixed>  $data  The entry's field values.
+ * @param  string  $date  The entry's date.
+ * @return Entry The saved entry.
+ */
+function outlineDatedEntry(string $collection, string $id, array $data, string $date): Entry
+{
+    $entry = mustBe(Entry::class, Entries::make(), 'entry');
+    $entry->collection($collection);
+    $entry->id($id);
+    $entry->slug($id);
+    $entry->published(true);
+    $entry->date($date);
+    $entry->data(['title' => $id] + $data);
+    $entry->save();
+
+    return $entry;
+}
+
+it('skips a published lesson that is scheduled or expired in a dated collection', function (bool $hideFuture, string $hidden, string $shown): void {
+    // Date the lessons, and save a course whose middle lesson falls on the private side of today
+    outlineDated(Structure::LESSONS, $hideFuture);
+    outlineEntry(Structure::COURSES, 'course', ['lessons' => ['one', 'two', 'three']]);
+    $one = outlineDatedEntry(Structure::LESSONS, 'one', ['course' => 'course'], $shown);
+    outlineDatedEntry(Structure::LESSONS, 'two', ['course' => 'course'], $hidden);
+    $three = outlineDatedEntry(Structure::LESSONS, 'three', ['course' => 'course'], $shown);
+
+    // Expect the step to pass over it both ways
+    expect(outlineId($this->outline->nextLesson($one)))->toBe('three')
+        ->and(outlineId($this->outline->previousLesson($three)))->toBe('one');
+})->with([
+    'scheduled' => [true, '2999-01-01', '2000-01-01'],
+    'expired' => [false, '2000-01-01', '2999-01-01'],
+]);
+
+it('gives a lesson whose course is scheduled no course', function (): void {
+    // Date the courses with future dates private, and save a lesson naming a future course
+    outlineDated(Structure::COURSES, true);
+    outlineDatedEntry(Structure::COURSES, 'course', ['lessons' => ['one', 'two']], '2999-01-01');
+    $one = outlineEntry(Structure::LESSONS, 'one', ['course' => 'course']);
+    outlineEntry(Structure::LESSONS, 'two', ['course' => 'course']);
+
+    // Expect neither the course nor a neighbor
+    expect($this->outline->courseOf($one))->toBeNull()
+        ->and($this->outline->nextLesson($one))->toBeNull();
+});
+
+it('steps over an entry the course lists that is not one of its lessons', function (): void {
+    // List a topic and another course's lesson between two of this course's lessons
+    outlineEntry(Structure::COURSES, 'course', ['lessons' => ['one', 'topic', 'elsewhere', 'two']]);
+    outlineEntry(Structure::COURSES, 'other', ['lessons' => ['elsewhere']]);
+    $one = outlineEntry(Structure::LESSONS, 'one', ['course' => 'course']);
+    outlineEntry(Structure::TOPICS, 'topic', ['lesson' => 'one']);
+    outlineEntry(Structure::LESSONS, 'elsewhere', ['course' => 'other']);
+    $two = outlineEntry(Structure::LESSONS, 'two', ['course' => 'course']);
+
+    // Expect the step to pass over both
+    expect(outlineId($this->outline->nextLesson($one)))->toBe('two')
+        ->and(outlineId($this->outline->previousLesson($two)))->toBe('one');
+});
+
+it('gives no course or lesson when a reference names an entry of another collection', function (): void {
+    // Save a lesson whose course names a lesson, and a topic whose lesson names a course
+    outlineCourse(['one']);
+    $misfiled = outlineEntry(Structure::LESSONS, 'misfiled', ['course' => 'one']);
+    $topic = outlineEntry(Structure::TOPICS, 'topic', ['lesson' => 'course']);
+
+    // Expect neither resolved
+    expect($this->outline->courseOf($misfiled))->toBeNull()
+        ->and($this->outline->lessonOf($topic))->toBeNull();
+});
