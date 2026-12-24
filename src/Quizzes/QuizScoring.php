@@ -54,7 +54,7 @@ final readonly class QuizScoring
             }
 
             if (($question['type'] ?? null) === 'choice') {
-                $fields[$handle] = self::quizField($question);
+                $fields[$handle] = self::choiceField($question);
             }
         }
 
@@ -109,7 +109,7 @@ final readonly class QuizScoring
      * @param  array<mixed>  $question  The question's stored values.
      * @return array<string, mixed> The field configuration.
      */
-    private static function quizField(array $question): array
+    public static function choiceField(array $question): array
     {
         $explanation = $question['answer_explanation'] ?? null;
         $hasExplanation = is_string($explanation) && trim($explanation) !== '';

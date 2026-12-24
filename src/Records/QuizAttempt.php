@@ -21,6 +21,7 @@ use Illuminate\Database\Eloquent\Model;
  * @property float $percentage The percentage score, to two decimal places.
  * @property bool $passed Whether the attempt met the pass threshold.
  * @property bool $pending_review Whether an answer waits for a person to grade it.
+ * @property ?array<string, mixed> $answers What the learner submitted, keyed by question, or null for an attempt recorded without them.
  * @property CarbonImmutable $submitted_at When the learner submitted it.
  */
 #[Table(name: 'lms_quiz_attempts')]
@@ -40,6 +41,7 @@ final class QuizAttempt extends Model
             'percentage' => 'float',
             'passed' => 'boolean',
             'pending_review' => 'boolean',
+            'answers' => 'array',
             'submitted_at' => 'immutable_datetime',
         ];
     }
