@@ -6,6 +6,7 @@ use Illuminate\Filesystem\Filesystem;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Statamic\Entries\Collection as StatamicCollection;
 use Statamic\Entries\Entry;
+use Statamic\Facades\Antlers;
 use Statamic\Facades\Collection;
 use Statamic\Facades\Site;
 use UAMSWeb\Aether\Lms\Enrollment\CourseAccess;
@@ -102,4 +103,16 @@ it("does not find a lesson whose course is a draft where it was written, though 
 
     // Expect the lesson not found, as its course is unpublished
     $this->get('/lms_lessons/drafted-lesson')->assertNotFound();
+});
+
+it("lists only the current site's courses in the course list block", function (): void {
+    // Render the course list in each site
+    $list = fn (): string => (string) Antlers::parse('{{ lms_course_list }}{{ courses }}{{ id }}|{{ url }},{{ /courses }}{{ /lms_course_list }}', [], trusted: true);
+    $english = $list();
+    Site::setCurrent('fr');
+    $french = $list();
+
+    // Expect each site's own entry of the course, once
+    expect($english)->toBe('free|/lms_courses/free,')
+        ->and($french)->toBe('free-fr|/fr/lms_courses/free,');
 });

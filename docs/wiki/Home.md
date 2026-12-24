@@ -11,6 +11,7 @@ This wiki holds the walkthrough, the task guides, troubleshooting and the refere
 
 - [Enrolling a user group](Enrolling-a-user-group.md): give every member of a Statamic user group a course, and fill in their enrollments.
 - [Opening lessons in order](Opening-lessons-in-order.md): lock each lesson until the ones before it are complete, and complete a lesson by passing its quiz.
+- [Adding course blocks to a page](Adding-course-blocks-to-a-page.md): place a course list or a learner's progress with the page builder.
 
 ## Troubleshooting
 
@@ -19,7 +20,7 @@ This wiki holds the walkthrough, the task guides, troubleshooting and the refere
 ## Reference
 
 - [Configuration](Configuration.md): the feature switches and the rate limits.
-- [Tags](Tags.md): `lms_enroll`, `lms_complete`, `lms_progress` and `lms_quiz`.
+- [Tags](Tags.md): `lms_enroll`, `lms_complete`, `lms_progress`, `lms_quiz`, `lms_course_list` and `lms_course_progress`.
 - [Commands, routes and events](Commands-routes-and-events.md): the Artisan commands, the routes the controls post to, the database tables and the events.
 
 ## Project

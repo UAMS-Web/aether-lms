@@ -1,0 +1,39 @@
+title: 'UAMSWeb Block, Course List'
+fields:
+  -
+    handle: block_heading
+    field: aether-page-builder::uamsweb_common_block.block_heading
+    config:
+      display: 'Block Heading'
+      instructions: 'Even if this heading is hidden, it is necessary for accessibility.'
+      validate:
+        - required
+  -
+    handle: hide_block_heading
+    field: aether-page-builder::uamsweb_common_block.hide_block_heading
+  -
+    handle: block_description
+    field: aether-page-builder::uamsweb_common_block.description_textarea_centered
+    config:
+      display: 'Block Description'
+  -
+    handle: background_color
+    field: aether-page-builder::uamsweb_common_block.background_color_simple
+  -
+    handle: access_modes
+    field:
+      type: checkboxes
+      display: 'Access modes'
+      instructions: 'List only courses with these access modes. Leave every box clear to list every published course.'
+      inline: true
+      options:
+        open: Open
+        free: Free
+        closed: Closed
+  -
+    handle: limit
+    field:
+      type: integer
+      display: 'Limit'
+      instructions: 'The most courses to list, by title. Leave empty to list them all.'
+      min: 1

@@ -1,0 +1,25 @@
+{{#
+	@name Aether LMS Course Progress
+	@desc The course progress page builder block: the signed-in learner's progress in one course.
+	      `lms_course_progress` draws nothing for a visitor, while the blocks or progress are off, or when the course
+	      is not live, so neither does the block.
+	      A site overrides it at resources/views/page_builder/_uamsweb_block_lms_course_progress.antlers.html.
+	@set page.page_builder.uamsweb_block_lms_course_progress
+#}}
+
+{{ lms_course_progress :course="course:id" }}
+	{{
+		partial:page_builder/uamsweb_block
+		auto_block_id="true"
+		block_class="lms-course-progress"
+		:block_aria_label="block_heading"
+	}}
+		{{ partial:page_builder/components/container_row }}
+			{{ partial:page_builder/components/block_header :heading="block_heading" }}
+			<div class="lms-course-progress__body col-12">
+				<p class="lms-course-progress__summary">{{ if course_url }}<a href="{{ course_url }}">{{ course_title | strip_tags }}</a>{{ else }}{{ course_title | strip_tags }}{{ /if }}: {{ completed }} of {{ total }} lessons complete</p>
+				<progress class="lms-course-progress__bar" max="100" value="{{ percent }}">{{ percent | floor }}%</progress>
+			</div>
+		{{ /partial:page_builder/components/container_row }}
+	{{ /partial:page_builder/uamsweb_block }}
+{{ /lms_course_progress }}

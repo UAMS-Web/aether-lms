@@ -52,7 +52,9 @@ return [
     |               (#15).
     |
     | blocks        Course list and course progress blocks for the page
-    |               builder (#16).
+    |               builder (#16). Turning it off removes them from the
+    |               picker; a page that stored one renders nothing in
+    |               its place.
     |
     | Each takes true or false, and reads the environment variable named
     | beside it.

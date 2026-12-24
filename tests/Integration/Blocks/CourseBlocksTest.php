@@ -1,0 +1,279 @@
+<?php
+
+declare(strict_types=1);
+
+use Illuminate\Filesystem\Filesystem;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Statamic\Facades\Antlers;
+use Statamic\Facades\Fieldset;
+use Statamic\Fields\Field;
+use Statamic\Fields\Fieldtype;
+use UAMSWeb\Aether\Lms\Blocks\CourseBlocks;
+use UAMSWeb\Aether\Lms\Enrollment\EnrollmentGuard;
+use UAMSWeb\Aether\Lms\Records\LearnerRecords;
+use UAMSWeb\Aether\PageBuilder\BlockRegistry;
+
+/**
+ * The course list and course progress blocks: their registration with the page builder,
+ * the `blocks` switch, and what each draws.
+ *
+ * @command  vendor/bin/pest tests/Integration/Blocks/CourseBlocksTest.php
+ */
+uses(RefreshDatabase::class);
+
+beforeEach(function (): void {
+    // Give the test its content: one course of each access mode, and a draft free course
+    $this->directory = enrollmentContent();
+    foreach (['open', 'free', 'closed'] as $mode) {
+        enrollmentCourse($mode, $mode);
+    }
+    enrollmentCourse('draft', 'free', published: false);
+});
+
+afterEach(function (): void {
+    // Remove the test's content
+    (new Filesystem)->deleteDirectory($this->directory);
+});
+
+/**
+ * Render a template through Antlers, trusted as a site's own template is.
+ *
+ * @param  string  $template  The template.
+ * @param  array<string, mixed>  $context  The variables around it.
+ * @return string The output.
+ */
+function renderBlocksTemplate(string $template, array $context = []): string
+{
+    return (string) Antlers::parse($template, $context, trusted: true);
+}
+
+/**
+ * Render a block's view as a page builder loop does, through the `partial` tag.
+ *
+ * @param  string  $handle  The block's handle.
+ * @param  array<string, mixed>  $values  The block's values.
+ * @return string The output.
+ */
+function renderBlock(string $handle, array $values): string
+{
+    return renderBlocksTemplate('{{ partial src="page_builder/'.$handle.'" }}', $values);
+}
+
+/**
+ * A page builder registry filled as the add-on's provider fills it, under the current config.
+ *
+ * @return BlockRegistry The registry, also bound in the container so the page builder field reads it.
+ */
+function freshBlockRegistry(): BlockRegistry
+{
+    $registry = new BlockRegistry;
+    CourseBlocks::register($registry);
+    app()->instance(BlockRegistry::class, $registry);
+
+    return $registry;
+}
+
+/**
+ * The block handles the page builder field offers in its picker.
+ *
+ * @return list<string> The handles, across every group.
+ */
+function pickerHandles(): array
+{
+    $fieldtype = mustBe(Fieldtype::class, new Field('page_builder', ['type' => 'aether_page_builder'])->fieldtype(), 'the page builder fieldtype');
+    $groups = mustBeArray($fieldtype->config('sets'), 'the page builder sets');
+
+    return array_merge(...array_map(fn (mixed $group): array => array_keys(mustBeArray(mustBeArray($group, 'a set group')['sets'] ?? [], 'a group sets')), array_values($groups)));
+}
+
+it('offers both blocks in the page builder picker, each with its fieldset', function (): void {
+    // Read the picker of the page builder field, as the add-on's provider left it at boot
+    $handles = pickerHandles();
+
+    // Expect both blocks, and fieldsets that define the fields their views read
+    expect($handles)->toContain(CourseBlocks::COURSE_LIST, CourseBlocks::COURSE_PROGRESS);
+    $list = mustExist(Fieldset::find('aether-lms::'.CourseBlocks::COURSE_LIST), 'the course list fieldset');
+    $progress = mustExist(Fieldset::find('aether-lms::'.CourseBlocks::COURSE_PROGRESS), 'the course progress fieldset');
+    expect($list->fields()->all()->keys()->all())->toContain('block_heading', 'access_modes', 'limit')
+        ->and($progress->fields()->all()->keys()->all())->toContain('block_heading', 'course');
+});
+
+it('leaves both blocks out of the picker while the blocks or structure feature is off', function (string $feature): void {
+    // Turn the feature off and fill a registry as the provider would
+    config()->set("aether-lms.features.{$feature}", false);
+    freshBlockRegistry();
+
+    // Expect neither block in the picker
+    expect(pickerHandles())->not->toContain(CourseBlocks::COURSE_LIST)
+        ->and(pickerHandles())->not->toContain(CourseBlocks::COURSE_PROGRESS);
+})->with(['blocks', 'structure']);
+
+it('keeps a page that stored the blocks working after the blocks switch goes off', function (): void {
+    // Turn the blocks off, and read a stored page builder value holding both blocks
+    config()->set('aether-lms.features.blocks', false);
+    freshBlockRegistry();
+    $stored = [
+        ['id' => 'a', 'type' => CourseBlocks::COURSE_LIST, 'block_heading' => 'Courses'],
+        ['id' => 'b', 'type' => CourseBlocks::COURSE_PROGRESS, 'block_heading' => 'Progress', 'course' => 'free'],
+    ];
+    $fieldtype = mustBe(Fieldtype::class, new Field('page_builder', ['type' => 'aether_page_builder'])->fieldtype(), 'the page builder fieldtype');
+
+    // Prepare it for the Control Panel and for a template, and render each block's view
+    $editor = $fieldtype->preProcess($stored);
+    $augmented = $fieldtype->augment($stored);
+    $this->actingAs(enrollmentUser('learner'));
+    $list = renderBlock(CourseBlocks::COURSE_LIST, ['block_heading' => 'Courses']);
+    $progress = renderBlock(CourseBlocks::COURSE_PROGRESS, ['block_heading' => 'Progress', 'course' => enrollmentCourse('free', 'free')]);
+
+    // Expect no error, and both views to draw nothing
+    expect($editor)->toBeArray()->toHaveCount(2)
+        ->and($augmented)->toHaveCount(2)
+        ->and(trim($list))->toBe('')
+        ->and(trim($progress))->toBe('');
+});
+
+it('lists the published courses by title, with no draft', function (): void {
+    // Title the open course so title order differs from id order, and render the list for a visitor
+    $open = enrollmentCourse('open', 'open');
+    $open->set('title', 'Anatomy');
+    $open->save();
+
+    $html = renderBlocksTemplate('{{ lms_course_list }}{{ total }}:{{ courses }}{{ id }},{{ /courses }}{{ /lms_course_list }}');
+
+    // Expect the three published courses in title order, and no draft
+    expect($html)->toBe('3:open,closed,free,');
+});
+
+it('lists only the courses of the access modes asked for, up to the limit', function (string $template, string $expected): void {
+    // Render the course list
+    $html = renderBlocksTemplate($template, ['modes' => ['free', 'open'], 'none' => []]);
+
+    // Expect the matching courses
+    expect($html)->toBe($expected);
+})->with([
+    'one mode' => ['{{ lms_course_list access_mode="free" }}{{ courses }}{{ id }},{{ /courses }}{{ /lms_course_list }}', 'free,'],
+    'modes separated by a bar' => ['{{ lms_course_list access_mode="open|closed" }}{{ courses }}{{ id }},{{ /courses }}{{ /lms_course_list }}', 'closed,open,'],
+    'a list, as the checkboxes field gives' => ['{{ lms_course_list :access_mode="modes" }}{{ courses }}{{ id }},{{ /courses }}{{ /lms_course_list }}', 'free,open,'],
+    'no boxes ticked' => ['{{ lms_course_list :access_mode="none" }}{{ courses }}{{ id }},{{ /courses }}{{ /lms_course_list }}', 'closed,free,open,'],
+    'an unknown mode alone' => ['{{ lms_course_list access_mode="paid" }}{{ courses }}{{ id }},{{ /courses }}{{ /lms_course_list }}', 'closed,free,open,'],
+    'modes with spaces around the bar' => ['{{ lms_course_list access_mode="free | open" }}{{ courses }}{{ id }},{{ /courses }}{{ /lms_course_list }}', 'free,open,'],
+    'a limit' => ['{{ lms_course_list limit="2" }}{{ courses }}{{ id }},{{ /courses }}{{ /lms_course_list }}', 'closed,free,'],
+]);
+
+it('draws nothing when no course matches', function (): void {
+    // See the open course listed, then unpublish it
+    expect(renderBlocksTemplate('{{ lms_course_list access_mode="open" limit="1" }}x{{ /lms_course_list }}'))->toBe('x');
+    enrollmentCourse('open', 'open', published: false);
+
+    // Expect nothing drawn
+    expect(renderBlocksTemplate('{{ lms_course_list access_mode="open" }}x{{ /lms_course_list }}'))->toBe('');
+});
+
+it('gives each course the link its user calls for', function (?string $user, array $enrolled, string $expected): void {
+    // Enroll the user, sign them in, and render each course's action
+    foreach ($enrolled as $course) {
+        (new LearnerRecords)->enroll('learner', mustBeString($course, 'an enrolled course'));
+    }
+    if ($user !== null) {
+        $this->actingAs(enrollmentUser($user));
+    }
+    $html = renderBlocksTemplate('{{ lms_course_list }}{{ courses }}{{ id }}={{ action }}{{ if enrolled }}+{{ /if }},{{ /courses }}{{ /lms_course_list }}');
+
+    // Expect continue where enrolled, enroll on a free course, and view otherwise
+    expect($html)->toBe($expected);
+})->with([
+    'a visitor' => [null, [], 'closed=view,free=enroll,open=view,'],
+    'a learner enrolled in nothing' => ['learner', [], 'closed=view,free=enroll,open=view,'],
+    'a learner enrolled in the free and closed courses' => ['learner', ['free', 'closed'], 'closed=continue+,free=continue+,open=view,'],
+]);
+
+it('gives each course its title, address and summary', function (): void {
+    // Give the free course a summary, and render its values
+    $free = enrollmentCourse('free', 'free');
+    $free->set('summary', 'Learn the basics.');
+    $free->set('title', 'Basics');
+    $free->save();
+
+    $html = renderBlocksTemplate('{{ lms_course_list access_mode="free" }}{{ courses }}{{ title }}|{{ url }}|{{ summary }}|{{ access_mode }}{{ /courses }}{{ /lms_course_list }}');
+
+    // Expect the course's own values
+    expect($html)->toBe('Basics|/lms_courses/free|Learn the basics.|free');
+});
+
+it('keeps a list of free or closed courses out of every cache, and leaves a list of open courses cacheable', function (string $mode, bool $perUser): void {
+    // Render the list of one mode
+    renderBlocksTemplate("{{ lms_course_list access_mode=\"{$mode}\" }}x{{ /lms_course_list }}");
+
+    // Expect the page marked per user only when a link depends on who asks
+    expect(request()->attributes->get(EnrollmentGuard::PER_USER) === true)->toBe($perUser);
+})->with([
+    'open' => ['open', false],
+    'free' => ['free', true],
+    'closed' => ['closed', true],
+]);
+
+it('draws nothing in the course list while the blocks or structure feature is off', function (string $feature): void {
+    // Turn the feature off, and render the list
+    config()->set("aether-lms.features.{$feature}", false);
+
+    // Expect nothing drawn
+    expect(renderBlocksTemplate('{{ lms_course_list }}x{{ /lms_course_list }}'))->toBe('');
+})->with(['blocks', 'structure']);
+
+it('shows a learner their progress in the course', function (): void {
+    // Complete the free course's only lesson as an enrolled learner
+    (new LearnerRecords)->enroll('learner', 'free');
+    (new LearnerRecords)->completeLesson('learner', 'free-lesson');
+    $this->actingAs(enrollmentUser('learner'));
+    $html = renderBlocksTemplate('{{ lms_course_progress course="free" }}{{ course_id }}|{{ course_title }}|{{ course_url }}|{{ completed }}/{{ total }}|{{ percent }}{{ /lms_course_progress }}');
+
+    // Expect the course and its counts, the enrollment its finished lessons complete, and the page marked per user
+    expect($html)->toBe('free|free|/lms_courses/free|1/1|100')
+        ->and((new LearnerRecords)->enrollment('learner', 'free')?->completed_at)->not->toBeNull()
+        ->and(request()->attributes->get(EnrollmentGuard::PER_USER))->toBeTrue();
+});
+
+it('shows a visitor nothing, and keeps their page out of every cache', function (): void {
+    // Render the progress for a visitor
+    $html = renderBlocksTemplate('{{ lms_course_progress course="free" }}x{{ /lms_course_progress }}');
+
+    // Expect nothing drawn, and the page marked per user so a learner is never served it
+    expect($html)->toBe('')
+        ->and(request()->attributes->get(EnrollmentGuard::PER_USER))->toBeTrue();
+});
+
+it('shows no progress for a course that is not live, or while the blocks, structure or progress feature is off', function (string $course, ?string $feature): void {
+    // Turn the feature off, and render the progress for a learner
+    if ($feature !== null) {
+        config()->set("aether-lms.features.{$feature}", false);
+    }
+    $this->actingAs(enrollmentUser('learner'));
+    $html = renderBlocksTemplate("{{ lms_course_progress course=\"{$course}\" }}x{{ /lms_course_progress }}");
+
+    // Expect nothing drawn, and the page left cacheable
+    expect($html)->toBe('')
+        ->and(request()->attributes->get(EnrollmentGuard::PER_USER))->toBeNull();
+})->with([
+    'a draft course' => ['draft', null],
+    'a missing course' => ['missing', null],
+    'a lesson, not a course' => ['free-lesson', null],
+    'blocks off' => ['free', 'blocks'],
+    'structure off' => ['free', 'structure'],
+    'progress off' => ['free', 'progress'],
+]);
+
+it('draws each block through the page builder wrapper', function (): void {
+    // Render both block views for an enrolled learner, as a page builder loop would
+    (new LearnerRecords)->enroll('learner', 'free');
+    $this->actingAs(enrollmentUser('learner'));
+    $list = renderBlock(CourseBlocks::COURSE_LIST, ['block_heading' => 'Our courses', 'access_modes' => ['free'], 'limit' => null]);
+    $progress = renderBlock(CourseBlocks::COURSE_PROGRESS, ['block_heading' => 'Your progress', 'course' => enrollmentCourse('free', 'free')]);
+
+    // Expect the wrapper, the heading and the content of each
+    expect($list)->toContain('lms-course-list')
+        ->and($list)->toContain('Our&nbsp;courses')
+        ->and($list)->toContain('href="/lms_courses/free">Continue')
+        ->and($progress)->toContain('lms-course-progress')
+        ->and($progress)->toContain('Your&nbsp;progress')
+        ->and($progress)->toContain('0 of 1 lessons complete');
+});

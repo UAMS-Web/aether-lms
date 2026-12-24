@@ -13,6 +13,7 @@ use Statamic\Events\EntrySaved;
 use Statamic\Facades\User;
 use Statamic\Providers\AddonServiceProvider;
 use Statamic\Tags\Tags;
+use UAMSWeb\Aether\Lms\Blocks\CourseBlocks;
 use UAMSWeb\Aether\Lms\Console\EnrollGroups;
 use UAMSWeb\Aether\Lms\Console\InstallCollections;
 use UAMSWeb\Aether\Lms\Enrollment\CourseAccess;
@@ -27,9 +28,12 @@ use UAMSWeb\Aether\Lms\Quizzes\QuizController;
 use UAMSWeb\Aether\Lms\Quizzes\Quizzes;
 use UAMSWeb\Aether\Lms\Structure\Structure;
 use UAMSWeb\Aether\Lms\Tags\LmsComplete;
+use UAMSWeb\Aether\Lms\Tags\LmsCourseList;
+use UAMSWeb\Aether\Lms\Tags\LmsCourseProgress;
 use UAMSWeb\Aether\Lms\Tags\LmsEnroll;
 use UAMSWeb\Aether\Lms\Tags\LmsProgress;
 use UAMSWeb\Aether\Lms\Tags\LmsQuiz;
+use UAMSWeb\Aether\PageBuilder\BlockRegistry;
 
 /**
  * Service provider for the add-on.
@@ -79,6 +83,8 @@ class ServiceProvider extends AddonServiceProvider
      */
     protected $tags = [
         LmsComplete::class,
+        LmsCourseList::class,
+        LmsCourseProgress::class,
         LmsEnroll::class,
         LmsProgress::class,
         LmsQuiz::class,
@@ -141,6 +147,9 @@ class ServiceProvider extends AddonServiceProvider
 
         // Serve the quiz blueprint, unless the quizzes or structure feature is off
         Quizzes::registerBlueprints();
+
+        // Offer the course list and course progress blocks to the page builder, unless the blocks or structure feature is off
+        CourseBlocks::register($this->app->make(BlockRegistry::class));
 
         // Offer the learner record tables to the host's `php artisan migrate`, whatever the feature switches say,
         // so turning a feature off never leaves its data without a schema
