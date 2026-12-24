@@ -32,13 +32,18 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        arm: [cold-fixed]
-        shard: [1, 2, 3]
+        arm: [cold-traced]
+        shard: [1, 2, 3, 4]
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/setup
         with:
           php-version: '8.4'
+      - name: Record the stack of every failing non-forced mkdir
+        run: |
+          f=vendor/laravel/framework/src/Illuminate/Filesystem/Filesystem.php
+          php scratch-measure/trace-mkdir.php "$f"
+          grep -n 'mkdir-trace' "$f"
       - name: 15 parallel runs
         shell: bash {0}
         run: |
@@ -53,5 +58,6 @@ jobs:
             if [ "$n" -gt 0 ]; then mk=$((mk+1)); fi
             echo "run $i rc=$rc mkdir=$n"
           done
+          echo "TRACES:"; cat "$(php -r 'echo sys_get_temp_dir();')/mkdir-trace.txt" 2>/dev/null || echo "(none)"
           echo "SUITE arm=${{ matrix.arm }} runs=15 failed=$failed with_mkdir=$mk"
           echo "### ${{ matrix.arm }} shard ${{ matrix.shard }}: $failed of 15 runs failed, $mk with mkdir(): File exists" >> "$GITHUB_STEP_SUMMARY"
