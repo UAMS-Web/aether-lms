@@ -8,6 +8,7 @@ use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Console\Command;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\RateLimiter;
+use Statamic\Events\EntrySaved;
 use Statamic\Facades\User;
 use Statamic\Providers\AddonServiceProvider;
 use Statamic\Tags\Tags;
@@ -15,6 +16,7 @@ use UAMSWeb\Aether\Lms\Console\InstallCollections;
 use UAMSWeb\Aether\Lms\Enrollment\CourseAccess;
 use UAMSWeb\Aether\Lms\Enrollment\EnrollController;
 use UAMSWeb\Aether\Lms\Enrollment\EnrollmentGuard;
+use UAMSWeb\Aether\Lms\Enrollment\ForgetCachedCourseContent;
 use UAMSWeb\Aether\Lms\Structure\Structure;
 use UAMSWeb\Aether\Lms\Tags\LmsEnroll;
 
@@ -74,6 +76,17 @@ class ServiceProvider extends AddonServiceProvider
      */
     protected $routes = [
         'actions' => __DIR__.'/../routes/actions.php',
+    ];
+
+    /**
+     * The event listeners.
+     *
+     * @var array<class-string, list<class-string>>
+     */
+    protected $listen = [
+        EntrySaved::class => [
+            ForgetCachedCourseContent::class,
+        ],
     ];
 
     /**

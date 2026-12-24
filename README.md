@@ -65,7 +65,11 @@ A course's access mode decides who sees its lessons and topics:
 | `free` | a signed-in user, themselves | enrolled users and staff |
 | `closed` | staff (a later release) | enrolled users and staff |
 
-Staff are super users and users who may view `lms_courses` entries in the Control Panel. Anyone else who opens a lesson or topic of a `free` or `closed` course gets a page explaining why, with a 403 status, in place of the lesson. A lesson or topic whose course is missing or unpublished is not found. These pages are never stored by Statamic's static cache, so one learner's page is not served to another.
+Staff are super users and users who may view `lms_courses` entries in the Control Panel. Anyone else who opens a lesson or topic of a `free` or `closed` course gets a page explaining why, with a 403 status, in place of the lesson. A lesson or topic whose course is missing or unpublished is not found, and so is a draft lesson or topic of a `free` or `closed` course, to anyone but staff. A localized lesson, topic or course follows the course it localizes, and an enrollment is recorded against that course.
+
+The lessons and topics of a `free` or `closed` course, and the course's own page, are never stored by Statamic's static cache, so one learner's page is not served to another. Saving a course removes its lessons' and topics' pages from the static cache, so a page cached while the course was `open` stops being served once the mode changes. Turning the `enrollment` feature on does not: clear the static cache (`php please static:clear`) after turning it on.
+
+The guard covers a lesson's or topic's own page. Lesson content printed anywhere else is not checked: a `collection`, `entries` or `nav` tag on another page, a `Route::statamic()` route that loads a lesson, the REST and GraphQL APIs, search results and sitemaps. Keep those off `lms_lessons` and `lms_topics`, or filter them with the enrollment state yourself.
 
 Put the enroll control on a course page with the `lms_enroll` tag:
 
@@ -73,7 +77,7 @@ Put the enroll control on a course page with the `lms_enroll` tag:
 {{ lms_enroll }}
 ```
 
-It shows a signed-in user an enroll button for a `free` course, and a visitor a sign-in link that comes back to the course. The add-on has no sign-in page: set `AETHER_LMS_LOGIN_URL` (default `/login`) to the site's own. Used as a pair, the tag gives its contents `access_mode`, `signed_in`, `enrolled`, `can_enroll`, `enroll_url`, `login_url`, `course_title` and `course_url`. The button posts to `/!/aether-lms/enroll/{course}`, which checks the CSRF token and allows `AETHER_LMS_ENROLL_ATTEMPTS` (default 10) requests a minute per user.
+It shows a signed-in user an enroll button for a `free` course, and a visitor a sign-in link that comes back to the course. The add-on has no sign-in page: set `AETHER_LMS_LOGIN_URL` (default `/login`) to the site's own. Used as a pair, the tag gives its contents `access_mode`, `signed_in`, `enrolled`, `can_enroll`, `enroll_url`, `login_url`, `course_title` and `course_url`. The button posts to `/!/aether-lms/enroll/{course}`, which checks the CSRF token and allows `AETHER_LMS_ENROLL_ATTEMPTS` (default 10) requests a minute per user. The control differs from user to user except on an `open` course; on any page other than the course's own, such as a course catalog, wrap it in `{{ nocache }}…{{ /nocache }}` so the static cache does not store one user's control for another.
 
 To restyle the control or the explanation page, copy `resources/views/enroll.blade.php` or `not-enrolled.blade.php` to the site's `resources/views/vendor/aether-lms/`.
 

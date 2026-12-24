@@ -72,7 +72,7 @@ final readonly class EnrollController
 
         // Enroll in a free course; an open course needs no enrollment
         if ($mode === 'free') {
-            $this->records->enroll(CourseAccess::userId($user), CourseAccess::entryId($entry));
+            $this->records->enroll(CourseAccess::userId($user), CourseAccess::entryId(CourseAccess::origin($entry)));
         }
 
         return redirect(CourseAccess::url($entry) ?? '/');

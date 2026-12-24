@@ -130,7 +130,7 @@ final class CourseOutline
      * @param  mixed  $value  The stored field value.
      * @return list<string> The ids, with anything that is not a non-empty string dropped.
      */
-    private static function ids(mixed $value): array
+    public static function ids(mixed $value): array
     {
         $values = is_array($value) ? array_values($value) : [$value];
 

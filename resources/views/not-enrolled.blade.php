@@ -5,17 +5,21 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="robots" content="noindex">
-    <title>{{ $course_title }}: enrollment required</title>
+    <title>{{ $page_title ?? $course_title }}: enrollment required</title>
 </head>
 <body>
     <main class="lms-not-enrolled">
-        <h1>This lesson is part of {{ $course_title }}</h1>
+        @isset($page_title)
+            <h1>{{ $page_title }} is part of {{ $course_title }}</h1>
+        @else
+            <h1>Enrolling in {{ $course_title }}</h1>
+        @endisset
         @if ($access_mode === 'closed')
             <p>Only learners enrolled by staff can view this course. Contact the course's staff if you need access.</p>
         @elseif ($signed_in)
-            <p>Enroll in the course to view its lessons.</p>
+            <p>Enroll in the course to view its lessons and topics.</p>
         @else
-            <p>Sign in and enroll in the course to view its lessons.</p>
+            <p>Sign in and enroll in the course to view its lessons and topics.</p>
         @endif
         @include('aether-lms::enroll')
         @if ($course_url)

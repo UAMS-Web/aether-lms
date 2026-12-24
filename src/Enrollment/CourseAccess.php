@@ -6,6 +6,7 @@ namespace UAMSWeb\Aether\Lms\Enrollment;
 
 use Statamic\Contracts\Auth\User;
 use Statamic\Entries\Entry;
+use Statamic\Structures\Page;
 use UAMSWeb\Aether\Lms\Records\Enrollment;
 use UAMSWeb\Aether\Lms\Records\LearnerRecords;
 use UAMSWeb\Aether\Lms\Structure\CourseOutline;
@@ -46,13 +47,13 @@ final readonly class CourseAccess
     /**
      * A course's access mode.
      *
-     * @param  Entry  $course  A course entry.
+     * @param  Entry  $course  A course entry, or one of its localizations.
      * @return string `open`, `free` or `closed`. A course naming no mode is `open`; one naming a mode the add-on does not know is `closed`.
      */
     public function mode(Entry $course): string
     {
-        // Read the saved value, falling back to the blueprint's default when none is saved
-        $mode = $course->get('access_mode');
+        // Read the course's own value, which a localization inherits, falling back to the blueprint's default when none is saved
+        $mode = self::origin($course)->get('access_mode');
         if ($mode === null || $mode === '') {
             return self::DEFAULT_MODE;
         }
@@ -64,19 +65,54 @@ final readonly class CourseAccess
     /**
      * The live course a lesson or topic belongs to.
      *
-     * @param  Entry  $entry  A lesson or topic entry.
+     * A localization is resolved through the entry it localizes, whose references
+     * it inherits, and the course returned is the course itself rather than one of
+     * its localizations, so access is decided and recorded once per course.
+     *
+     * @param  Entry  $entry  A lesson or topic entry, or a localization of one.
      * @return ?Entry The course, or null when the entry is neither, or its lesson or course is missing or not live.
      */
     public function courseFor(Entry $entry): ?Entry
     {
         // Resolve a topic through its lesson
+        $entry = self::origin($entry);
         $lesson = match ($entry->collectionHandle()) {
             Structure::LESSONS => $entry,
             Structure::TOPICS => $this->outline->lessonOf($entry),
             default => null,
         };
+        $course = $lesson instanceof Entry ? $this->outline->courseOf(self::origin($lesson)) : null;
 
-        return $lesson instanceof Entry ? $this->outline->courseOf($lesson) : null;
+        return $course instanceof Entry ? self::origin($course) : null;
+    }
+
+    /**
+     * The entry a localization localizes, or the entry itself.
+     *
+     * @param  Entry  $entry  An entry.
+     * @return Entry The entry at the root of its localizations.
+     */
+    public static function origin(Entry $entry): Entry
+    {
+        $root = $entry->root();
+
+        return $root instanceof Entry ? $root : $entry;
+    }
+
+    /**
+     * The entry a front-end lookup found, unwrapped from the structure page a
+     * structured collection returns.
+     *
+     * @param  mixed  $data  What `Data::findByRequestUrl()` returned.
+     * @return ?Entry The entry, or null when the lookup found no entry.
+     */
+    public static function entryOf(mixed $data): ?Entry
+    {
+        if ($data instanceof Page) {
+            $data = $data->entry();
+        }
+
+        return $data instanceof Entry ? $data : null;
     }
 
     /**
@@ -99,7 +135,7 @@ final readonly class CourseAccess
      */
     public function isEnrolled(?User $user, Entry $course): bool
     {
-        return $user instanceof User && $this->records->enrollment(self::userId($user), self::entryId($course)) instanceof Enrollment;
+        return $user instanceof User && $this->records->enrollment(self::userId($user), self::entryId(self::origin($course))) instanceof Enrollment;
     }
 
     /**

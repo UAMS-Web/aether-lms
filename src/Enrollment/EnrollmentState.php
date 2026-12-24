@@ -31,7 +31,7 @@ final readonly class EnrollmentState
      */
     public function for(Entry $course, ?User $user): array
     {
-        $id = CourseAccess::entryId($course);
+        $id = CourseAccess::entryId(CourseAccess::origin($course));
         $url = CourseAccess::url($course);
 
         return [

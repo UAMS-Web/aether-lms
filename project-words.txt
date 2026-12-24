@@ -12,6 +12,7 @@
 # `UnwrapStrtolower` that the pcov-setup skill quotes (UAMS-Web/uams-claude-skills#839).
 # `fieldsets` is Statamic's own name for its reusable field groups (american-english-prose, first category).
 # `uncacheable` is in Statamic's `X-Statamic-Uncacheable` header, which its static cache reads (american-english-prose, first category).
+# `nocache` is Statamic's tag that keeps a region out of the static cache (american-english-prose, first category).
 absint
 ABSPATH
 acfcdt
@@ -353,6 +354,7 @@ nicename
 nightwatch
 nikic
 noamp
+nocache
 NOCDATA
 NODEFDTD
 NOERROR

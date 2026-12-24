@@ -5,8 +5,11 @@ declare(strict_types=1);
 use Illuminate\Filesystem\Filesystem;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Statamic\Auth\File\User;
+use Statamic\Entries\Collection as StatamicCollection;
+use Statamic\Facades\Collection;
 use UAMSWeb\Aether\Lms\Enrollment\EnrollmentGuard;
 use UAMSWeb\Aether\Lms\Records\LearnerRecords;
+use UAMSWeb\Aether\Lms\Structure\Structure;
 
 /**
  * A lesson or topic page is shown or refused by its course's access mode, for a
@@ -49,7 +52,7 @@ it('shows or refuses a lesson and a topic by access mode and who is asking', fun
             $response->assertOk()->assertSee('Lesson content: '.basename($url));
         } else {
             $response->assertForbidden()
-                ->assertSee("This lesson is part of {$mode}")
+                ->assertSee(basename($url)." is part of {$mode}")
                 ->assertDontSee('Lesson content:');
         }
     }
@@ -152,7 +155,42 @@ it('leaves every lesson alone when enrollment is switched off', function (): voi
     $this->get('/lms_lessons/free-lesson')->assertOk()->assertSee('Lesson content: free-lesson');
 });
 
-it('leaves a course page alone, so it can carry the enroll control', function (): void {
-    // Expect a free course's own page shown to a visitor
-    $this->get('/lms_courses/free')->assertOk()->assertSee('Lesson content: free');
+it('shows a course page to anyone, uncacheable unless the course is open, as its enroll control differs per user', function (): void {
+    // Request a free course's page and an open course's page as a visitor
+    $free = $this->get('/lms_courses/free');
+    $open = $this->get('/lms_courses/open');
+
+    // Expect both shown, and only the free one kept out of the static cache
+    $free->assertOk()->assertSee('Lesson content: free');
+    $open->assertOk();
+    expect($free->headers->get(EnrollmentGuard::UNCACHEABLE))->toBe('true')
+        ->and($open->headers->has(EnrollmentGuard::UNCACHEABLE))->toBeFalse();
+});
+
+it('guards a lesson and a topic in structured collections, as their pages come back wrapped', function (): void {
+    // Make lessons and topics orderable, so a page lookup returns a structure page
+    foreach ([Structure::LESSONS, Structure::TOPICS] as $handle) {
+        $collection = mustBe(StatamicCollection::class, Collection::findByHandle($handle), $handle);
+        $collection->structureContents(['max_depth' => 1]);
+        $collection->save();
+    }
+
+    // Expect a visitor refused, and an enrolled user shown, both pages
+    foreach (['/lms_lessons/free-lesson', '/lms_topics/free-topic'] as $url) {
+        $this->get($url)->assertForbidden();
+    }
+    $this->actingAs(enrollmentUser('enrolled'));
+    foreach (['/lms_lessons/free-lesson', '/lms_topics/free-topic'] as $url) {
+        $this->get($url)->assertOk()->assertSee('Lesson content:');
+    }
+});
+
+it('does not name the course of a draft lesson to anyone but staff', function (): void {
+    // Save a draft lesson in the free course
+    outlineEntry(Structure::LESSONS, 'draft-lesson', ['course' => 'free'], published: false);
+
+    // Expect a visitor and an enrolled user to find nothing, and no course named
+    $this->get('/lms_lessons/draft-lesson')->assertNotFound()->assertDontSee('is part of');
+    $this->actingAs(enrollmentUser('enrolled'));
+    $this->get('/lms_lessons/draft-lesson')->assertNotFound();
 });
