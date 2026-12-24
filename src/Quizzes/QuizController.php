@@ -92,11 +92,13 @@ final readonly class QuizController
      */
     private function answers(Request $request, Entry $quiz, string $back): array
     {
-        // Name the shape each question's answer takes
+        // Name the shape each question's answer takes, and the question an error names
         $questions = QuizScoring::questions($quiz);
         $input = $request->only(array_keys($questions));
         $rules = [];
+        $names = [];
         foreach ($questions as $handle => $question) {
+            $names[$handle] = is_string($question['question'] ?? null) && $question['question'] !== '' ? '"'.$question['question'].'"' : $handle;
             if (($question['type'] ?? null) === 'free_text') {
                 $rules[$handle] = ['nullable', 'string', 'max:'.self::MAX_TEXT];
             } elseif (($question['question_fieldtype'] ?? 'radio') === 'checkboxes') {
@@ -107,6 +109,7 @@ final readonly class QuizController
 
                 $rules[$handle] = ['nullable', 'array', 'max:'.self::MAX_CHOICES];
                 $rules[$handle.'.*'] = ['string', 'max:'.self::MAX_LABEL];
+                $names[$handle.'.*'] = $names[$handle];
             } else {
                 $rules[$handle] = ['nullable', 'string', 'max:'.self::MAX_LABEL];
             }
@@ -114,7 +117,7 @@ final readonly class QuizController
 
         // Check the submission, returning the learner to the quiz with the errors
         try {
-            $valid = Validator::make($input, $rules)->validateWithBag(LmsQuiz::ERROR_BAG);
+            $valid = Validator::make($input, $rules, [], $names)->validateWithBag(LmsQuiz::ERROR_BAG);
         } catch (ValidationException $validationException) {
             throw $validationException->redirectTo($back);
         }
