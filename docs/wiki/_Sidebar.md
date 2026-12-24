@@ -3,11 +3,12 @@
 **Getting started**
 
 - [Installation (README)](https://github.com/UAMS-Web/aether-lms#installation)
-- [Walkthrough](Walkthrough.md)
+- [Your first course](Your-first-course.md)
 
 **Guides**
 
-- [Task guide](Task-guide.md)
+- [Enrolling a user group](Enrolling-a-user-group.md)
+- [Opening lessons in order](Opening-lessons-in-order.md)
 
 **Troubleshooting**
 
@@ -15,8 +16,9 @@
 
 **Reference**
 
-- [Reference](Reference.md)
-- [README](https://github.com/UAMS-Web/aether-lms#readme)
+- [Configuration](Configuration.md)
+- [Tags](Tags.md)
+- [Commands, routes and events](Commands-routes-and-events.md)
 
 **Project**
 

@@ -1,17 +1,16 @@
-Replace this paragraph with what the add-on does and who it is for.
+Aether LMS adds courses, lessons, topics and quizzes to a Statamic site. It enrolls users, records each learner's progress and quiz attempts, and gates lessons by access mode and order. It is the Statamic replacement for LearnDash on UAMS sites.
 
-This wiki holds the documentation: a walkthrough, task guides by role, the reference, and troubleshooting. The [README](https://github.com/UAMS-Web/aether-lms#readme) keeps an overview, the requirements and installation.
-
-The pages in this folder are skeletons, one per page shape the `github-wiki` skill describes. Copy each, fill it in, rename it for its subject, and keep Home, the sidebar and the footer listing the same pages under the same labels.
+This wiki holds the walkthrough, the task guides, troubleshooting and the reference. The [README](https://github.com/UAMS-Web/aether-lms#readme) keeps the overview, the requirements and installation.
 
 ## Getting started
 
 - [Installation (README)](https://github.com/UAMS-Web/aether-lms#installation): add the package to a Statamic install.
-- [Walkthrough](Walkthrough.md): a first use of the add-on, from nothing to a visible result.
+- [Your first course](Your-first-course.md): from an empty site to a learner completing a course.
 
 ## Guides
 
-- [Task guide](Task-guide.md): one task, the steps, and the reference it used.
+- [Enrolling a user group](Enrolling-a-user-group.md): give every member of a Statamic user group a course, and fill in their enrollments.
+- [Opening lessons in order](Opening-lessons-in-order.md): lock each lesson until the ones before it are complete, and complete a lesson by passing its quiz.
 
 ## Troubleshooting
 
@@ -19,7 +18,9 @@ The pages in this folder are skeletons, one per page shape the `github-wiki` ski
 
 ## Reference
 
-- [Reference](Reference.md): every setting, tag, command or permission of one area.
+- [Configuration](Configuration.md): the feature switches and the rate limits.
+- [Tags](Tags.md): `lms_enroll`, `lms_complete`, `lms_progress` and `lms_quiz`.
+- [Commands, routes and events](Commands-routes-and-events.md): the Artisan commands, the routes the controls post to, the database tables and the events.
 
 ## Project
 
