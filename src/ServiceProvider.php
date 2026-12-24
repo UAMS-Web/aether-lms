@@ -17,10 +17,15 @@ use UAMSWeb\Aether\Lms\Enrollment\CourseAccess;
 use UAMSWeb\Aether\Lms\Enrollment\EnrollController;
 use UAMSWeb\Aether\Lms\Enrollment\EnrollmentGuard;
 use UAMSWeb\Aether\Lms\Enrollment\ForgetCachedCourseContent;
+use UAMSWeb\Aether\Lms\Events\QuizPassed;
+use UAMSWeb\Aether\Lms\Progress\CompleteController;
+use UAMSWeb\Aether\Lms\Progress\CompleteOnPassedQuiz;
 use UAMSWeb\Aether\Lms\Quizzes\QuizController;
 use UAMSWeb\Aether\Lms\Quizzes\Quizzes;
 use UAMSWeb\Aether\Lms\Structure\Structure;
+use UAMSWeb\Aether\Lms\Tags\LmsComplete;
 use UAMSWeb\Aether\Lms\Tags\LmsEnroll;
+use UAMSWeb\Aether\Lms\Tags\LmsProgress;
 use UAMSWeb\Aether\Lms\Tags\LmsQuiz;
 
 /**
@@ -69,7 +74,9 @@ class ServiceProvider extends AddonServiceProvider
      * @var list<class-string<Tags>>
      */
     protected $tags = [
+        LmsComplete::class,
         LmsEnroll::class,
+        LmsProgress::class,
         LmsQuiz::class,
     ];
 
@@ -90,6 +97,9 @@ class ServiceProvider extends AddonServiceProvider
     protected $listen = [
         EntrySaved::class => [
             ForgetCachedCourseContent::class,
+        ],
+        QuizPassed::class => [
+            CompleteOnPassedQuiz::class,
         ],
     ];
 
@@ -125,6 +135,15 @@ class ServiceProvider extends AddonServiceProvider
             $user = User::current();
 
             return Limit::perMinute(is_int($attempts) && $attempts > 0 ? $attempts : 10)
+                ->by($user !== null ? 'user:'.CourseAccess::userId($user) : 'ip:'.$request->ip());
+        });
+
+        // Limit requests to mark a lesson or topic complete the same way, from the progress setting
+        RateLimiter::for(CompleteController::RATE_LIMITER, function (Request $request): Limit {
+            $attempts = config('aether-lms.progress.completions_per_minute');
+            $user = User::current();
+
+            return Limit::perMinute(is_int($attempts) && $attempts > 0 ? $attempts : 30)
                 ->by($user !== null ? 'user:'.CourseAccess::userId($user) : 'ip:'.$request->ip());
         });
 

@@ -105,4 +105,18 @@ return [
         'submissions_per_minute' => (int) env('AETHER_LMS_QUIZ_SUBMISSIONS', 10),
     ],
 
+    /*
+    |--------------------------------------------------------------------------
+    | Progress
+    |--------------------------------------------------------------------------
+    |
+    | completions_per_minute  How many requests to mark a lesson or topic
+    |                         complete one user may make in a minute.
+    |
+    */
+
+    'progress' => [
+        'completions_per_minute' => (int) env('AETHER_LMS_COMPLETIONS', 30),
+    ],
+
 ];

@@ -101,7 +101,7 @@ it('serves a blueprint for each collection from the add-on', function (string $c
     expect($offered->values()->all())->toBe([$blueprint])
         ->and($found->fields()->all()->keys()->all())->toBe($fields);
 })->with([
-    'course' => [Structure::COURSES, 'course', ['title', 'access_mode', 'summary', 'lessons', 'slug']],
+    'course' => [Structure::COURSES, 'course', ['title', 'access_mode', 'linear_progression', 'summary', 'lessons', 'slug']],
     'lesson' => [Structure::LESSONS, 'lesson', ['title', 'course', 'topics', 'page_builder', 'slug']],
     'topic' => [Structure::TOPICS, 'topic', ['title', 'lesson', 'page_builder', 'slug']],
 ]);

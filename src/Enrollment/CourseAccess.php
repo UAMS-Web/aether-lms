@@ -184,6 +184,21 @@ final readonly class CourseAccess
     }
 
     /**
+     * An entry's localization in another entry's site, or the entry where that site has none.
+     *
+     * @param  Entry  $entry  An entry.
+     * @param  Entry  $holder  The entry whose site to look in.
+     * @return Entry The localization, or the entry.
+     */
+    public static function inSite(Entry $entry, Entry $holder): Entry
+    {
+        $locale = $holder->locale();
+        $localized = is_string($locale) ? $entry->in($locale) : null;
+
+        return $localized instanceof Entry ? $localized : $entry;
+    }
+
+    /**
      * An entry's site-relative address.
      *
      * @param  Entry  $entry  An entry.

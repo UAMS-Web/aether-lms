@@ -39,6 +39,8 @@
     @elseif ($refusal === 'not-enrolled')
         <p class="lms-quiz__status">This quiz is part of {{ $course_title }}. Enroll in the course to take it.</p>
         @include('aether-lms::enroll')
+    @elseif ($refusal === 'locked')
+        <p class="lms-quiz__status">Finish the lessons before this one to take this quiz.</p>
     @elseif ($refusal === 'limit-reached')
         <p class="lms-quiz__status">You have used every attempt this quiz allows, so you cannot submit it again.</p>
     @else

@@ -6,12 +6,14 @@ namespace UAMSWeb\Aether\Lms\Enrollment;
 
 use Closure;
 use Illuminate\Http\Request;
+use Statamic\Contracts\Auth\User as UserContract;
 use Statamic\Entries\Entry;
 use Statamic\Facades\Data;
 use Statamic\Facades\User;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 use UAMSWeb\Aether\Lms\Features;
+use UAMSWeb\Aether\Lms\Progress\Progress;
 use UAMSWeb\Aether\Lms\Structure\CourseOutline;
 use UAMSWeb\Aether\Lms\Structure\Structure;
 
@@ -27,6 +29,12 @@ use UAMSWeb\Aether\Lms\Structure\Structure;
  * user's page for another. A lesson or topic whose lesson or course is missing
  * or not live is not found, and so is a draft lesson or topic of such a course
  * to anyone but staff: nothing then says who may see it.
+ *
+ * In a course with linear progression it also shows the locked page in place of
+ * a lesson or topic the user has not reached, naming the lesson to finish first
+ * ({@see Progress::blocker()}), and marks the course's lessons and topics
+ * uncacheable, in an open course as in any other. That check runs whenever the
+ * progress feature is on, even with enrollment off.
  *
  * Only the entry's own page passes through here. Content printed elsewhere (a
  * `collection` or `nav` tag on another page, the REST and GraphQL APIs, search
@@ -48,10 +56,12 @@ final readonly class EnrollmentGuard
     /**
      * @param  CourseAccess  $access  Decides who may view a course.
      * @param  EnrollmentState  $state  Builds the explanation page's values.
+     * @param  Progress  $progress  Says which lesson linear progression asks the user to finish first.
      */
     public function __construct(
         private CourseAccess $access,
         private EnrollmentState $state,
+        private Progress $progress,
     ) {}
 
     /**
@@ -83,22 +93,32 @@ final readonly class EnrollmentGuard
      */
     private function guard(Request $request, Closure $next): Response
     {
-        // Leave everything but a course, lesson or topic alone, and everything when the feature is off
-        $entry = Features::enabled(Features::ENROLLMENT) ? CourseAccess::entryOf(Data::findByRequestUrl($request->url())) : null;
+        // Leave everything but a course, lesson or topic alone, and everything when neither enrollment nor progress is on
+        $enrollment = Features::enabled(Features::ENROLLMENT);
+        $entry = $enrollment || Progress::enabled() ? CourseAccess::entryOf(Data::findByRequestUrl($request->url())) : null;
         $collection = $entry?->collectionHandle();
         if (! $entry instanceof Entry || ! in_array($collection, [Structure::COURSES, Structure::LESSONS, Structure::TOPICS], true)) {
             return $next($request);
         }
 
-        // Refuse a lesson or topic no live course claims
+        // Refuse a lesson or topic no live course claims, when enrollment guards it
         $course = $collection === Structure::COURSES ? CourseAccess::origin($entry) : $this->access->courseFor($entry);
         if (! $course instanceof Entry) {
-            throw new NotFoundHttpException;
+            if ($enrollment) {
+                throw new NotFoundHttpException;
+            }
+
+            return $next($request);
         }
 
-        // Serve an open course and its content as any other page
-        if ($this->access->mode($course) === 'open') {
-            return $next($request);
+        // Serve an open course and its content as any other page, and any course when enrollment is off, unless linear progression locks it
+        if (! $enrollment || $this->access->mode($course) === 'open') {
+            // Leave a draft to Statamic, which answers it as not found, so a locked page never names it
+            if ($collection === Structure::COURSES || ! Progress::isLinear($course) || ! CourseOutline::live($entry, (string) $collection) instanceof Entry) {
+                return $next($request);
+            }
+
+            return self::private($this->locked($entry, $course, User::current()) ?? $next($request));
         }
 
         // Serve the course page to anyone, as its enroll control is drawn for each user
@@ -113,10 +133,38 @@ final readonly class EnrollmentGuard
             throw new NotFoundHttpException;
         }
 
-        // Show the content to staff and enrolled users, and the explanation to everyone else
+        // Show the content to staff and enrolled users once linear progression opens it, and the explanation to everyone else
         return self::private($this->access->canView($user, $course)
-            ? $next($request)
+            ? ($this->locked($entry, $course, $user) ?? $next($request))
             : response()->view('aether-lms::not-enrolled', $this->state->for($course, $user) + ['page_title' => self::title($entry)], 403));
+    }
+
+    /**
+     * The locked page, for a lesson or topic linear progression has not opened to the user yet.
+     *
+     * @param  Entry  $entry  The lesson or topic.
+     * @param  Entry  $course  Its course.
+     * @param  ?UserContract  $user  The signed-in user, or null for a visitor.
+     * @return ?Response The locked page, naming the lesson to finish first, or null when the entry is open to the user.
+     */
+    private function locked(Entry $entry, Entry $course, ?UserContract $user): ?Response
+    {
+        $blocker = $this->progress->blocker($user, $entry, $course);
+        if (! $blocker instanceof Entry) {
+            return null;
+        }
+
+        $courseUrl = CourseAccess::url(CourseAccess::inSite($course, $entry));
+
+        return response()->view('aether-lms::locked', [
+            'page_title' => self::title($entry),
+            'course_title' => self::title($course),
+            'course_url' => $courseUrl,
+            'locked_by_title' => self::title($blocker),
+            'locked_by_url' => CourseAccess::url(CourseAccess::inSite($blocker, $entry)),
+            'signed_in' => $user instanceof UserContract,
+            'login_url' => EnrollmentState::loginUrl(CourseAccess::url($entry)),
+        ], 403);
     }
 
     /**
