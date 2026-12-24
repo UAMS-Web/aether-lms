@@ -9,6 +9,7 @@ The add-on holds the course, lesson and topic structure and a configuration file
 - PHP 8.4 or later
 - Statamic 6.43.2 or later
 - [`uams-web/aether-form-settings`](https://github.com/UAMS-Web/aether-form-settings) 0.7.1 or later, for quiz scoring, and [`uams-web/aether-page-builder`](https://github.com/UAMS-Web/aether-page-builder) 0.9.1 or later, for the course blocks; Composer installs both
+- For certificates: Node 22 or later, the [`puppeteer`](https://pptr.dev) npm package and a browser on every server that issues them (see [Certificates](#certificates)); Composer installs [`spatie/browsershot`](https://github.com/spatie/browsershot), which drives them
 
 ## Installation
 
@@ -32,7 +33,7 @@ The collections themselves live in the site's content, so create them once:
 php artisan aether-lms:install-collections
 ```
 
-The command also creates `lms_quizzes` (see [Quizzes](#quizzes)) while `features.quizzes` is on. It creates only the collections that are missing and leaves an existing one as it is, so it is safe to run again. With `features.structure` off it creates nothing and the blueprints are not served.
+The command also creates `lms_quizzes` (see [Quizzes](#quizzes)) while `features.quizzes` is on, and `lms_certificates` (see [Certificates](#certificates)) while `features.certificates` is on. It creates only the collections that are missing and leaves an existing one as it is, so it is safe to run again. With `features.structure` off it creates nothing and the blueprints are not served.
 
 Statamic 6.43 and 6.44 cannot read a collection blueprint served from an add-on, so a site on either release applies `statamic-blueprint-namespace-slash.patch` from [`uams-web/patches-statamic-cms`](https://github.com/UAMS-Web/patches-statamic-cms). Statamic 6.45.0 carries the fix.
 
@@ -52,7 +53,7 @@ A page that renders `{{ lms_quiz }}` is sent with `X-Statamic-Uncacheable` and `
 
 ## Learner records
 
-Enrollments, completed lessons and topics, and quiz attempts live in three database tables: `lms_enrollments`, `lms_progress` and `lms_quiz_attempts`. Create them with the host's own migrations:
+Enrollments, completed lessons and topics, quiz attempts and issued certificates live in four database tables: `lms_enrollments`, `lms_progress`, `lms_quiz_attempts` and `lms_certificate_issued`. Create them with the host's own migrations:
 
 ```bash
 php artisan migrate
@@ -66,6 +67,7 @@ Every read and write goes through `UAMSWeb\Aether\Lms\Records\LearnerRecords`. E
 | `UAMSWeb\Aether\Lms\Events\LessonCompleted` | a learner completes a lesson or topic for the first time |
 | `UAMSWeb\Aether\Lms\Events\QuizPassed` | a quiz attempt passes and no answer waits on review |
 | `UAMSWeb\Aether\Lms\Events\CourseCompleted` | a learner's enrollment in a course is completed for the first time |
+| `UAMSWeb\Aether\Lms\Events\CertificateIssued` | a learner is issued a certificate for a course, once |
 
 The tables are tested on SQLite, MySQL and PostgreSQL.
 
@@ -147,6 +149,21 @@ While `features.blocks` and `features.structure` are on, the add-on registers tw
 - **Course Progress** (`uamsweb_block_lms_course_progress`) shows the signed-in learner's progress in the course it names: the lessons completed of the total, and a progress bar. It shows a visitor nothing, and its page is always sent uncacheable.
 
 Each block draws nothing while the switches are off, so a page that stored one keeps rendering. To take one block out of the picker alone, list its handle in the page builder's `blocks.disabled` config; a page that already holds that block keeps drawing it. A site overrides a block's view at `resources/views/page_builder/_<handle>.antlers.html`, and can draw the same data itself with the `{{ lms_course_list }}` and `{{ lms_course_progress course="<id>" }}` tag pairs.
+
+## Certificates
+
+While `features.certificates` and `features.structure` are on, completing a course that has a certificate template issues the learner a certificate, once, however many times the completion is announced. The add-on serves the blueprint of `lms_certificates`: each template names its course and has a heading and a body, in which `{learner_name}`, `{course_title}` and `{completion_date}` are replaced. A blank line in the body starts a paragraph. When more than one published template names a course, the first by id is used. A template gets an optional logo field when the site has an asset container to pick it from: the one named in `certificates.logo_container`, or the site's only container.
+
+The certificate keeps the learner's name (their email address when they have none), the course title and the completion date as they were when it was issued, with a 12-character verification code. `{{ lms_certificate }}` on a course page, or a lesson or topic of one, renders the signed-in learner's download address; as a pair it gives `issued`, `code`, `completed_on`, `download_url` and `verify_url`, and a page that renders it is sent uncacheable. It also issues a learner's missing certificate when they completed the course before the template was published, or when issuing failed at completion, which is logged as `Aether LMS could not issue a certificate.` and never fails the completion. Its learner and staff download it from `GET /!/aether-lms/certificates/{code}/download`; anyone else, a visitor included, is refused with 403. Anyone can check a code at `GET /!/aether-lms/certificates/{code}`, which shows only that it is valid, the course and the date, never the learner. Both routes allow `certificates.requests_per_minute` requests a minute (30 by default).
+
+The certificate is rendered to a PDF the first time it is downloaded, by a headless Chromium through `spatie/browsershot`, and stored on `certificates.disk` (the private `local` disk by default); every later download serves the stored file. Chromium's PDF is tagged, with its language set and its title shown, which makes it readable by assistive technology; nothing in this repository validates it against PDF/UA. Each server that issues certificates needs:
+
+```bash
+npm install puppeteer
+npx puppeteer browsers install chrome-headless-shell
+```
+
+run in the site's root, with Node 22 or later. Where Browsershot cannot find Node, npm, the `node_modules` holding Puppeteer or the browser on its own, name them in `certificates.browsershot`; a container that cannot run Chromium's sandbox needs `no_sandbox`. When a PDF cannot be rendered, the download answers 503 with a page saying the certificate is safe, and the error is logged with its code. To restyle the certificate, copy `resources/views/certificate.blade.php` to the site's `resources/views/vendor/aether-lms/`, keeping its `lang` attribute, title and heading. Revoking, reissuing and emailing certificates are not part of this release.
 
 ## License
 

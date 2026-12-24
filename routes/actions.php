@@ -3,6 +3,8 @@
 declare(strict_types=1);
 
 use Illuminate\Support\Facades\Route;
+use UAMSWeb\Aether\Lms\Certificates\DownloadController;
+use UAMSWeb\Aether\Lms\Certificates\VerifyController;
 use UAMSWeb\Aether\Lms\Enrollment\EnrollController;
 use UAMSWeb\Aether\Lms\Progress\CompleteController;
 use UAMSWeb\Aether\Lms\Quizzes\QuizController;
@@ -19,3 +21,11 @@ Route::post('complete/{entry}', CompleteController::class)
 Route::post('quiz/{quiz}', QuizController::class)
     ->middleware('throttle:'.QuizController::RATE_LIMITER)
     ->name('aether-lms.quiz');
+
+Route::get('certificates/{code}', VerifyController::class)
+    ->middleware('throttle:'.VerifyController::RATE_LIMITER)
+    ->name('aether-lms.certificate.verify');
+
+Route::get('certificates/{code}/download', DownloadController::class)
+    ->middleware('throttle:'.VerifyController::RATE_LIMITER)
+    ->name('aether-lms.certificate.download');

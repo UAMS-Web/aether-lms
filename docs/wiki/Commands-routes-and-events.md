@@ -4,7 +4,7 @@ The Artisan commands, the routes the tags' controls post to, the tables that hol
 
 | Command | What it does |
 | --- | --- |
-| `php artisan aether-lms:install-collections` | Creates `lms_courses`, `lms_lessons`, `lms_topics` and, while `features.quizzes` is on, `lms_quizzes`, each only if it is missing. Refuses with `features.structure` off. |
+| `php artisan aether-lms:install-collections` | Creates `lms_courses`, `lms_lessons`, `lms_topics`, `lms_quizzes` while `features.quizzes` is on, and `lms_certificates` while `features.certificates` is on, each only if it is missing. Refuses with `features.structure` off. |
 | `php artisan aether-lms:enroll-groups [--course=<id>]` | Records an enrollment for every current member of each live course's user groups, or one course's. Prints the count per course and in total, skips `open` courses and groups that do not exist, and writes nothing a second time. Refuses with `features.enrollment` or `features.groups` off, or for an id that names no live course. |
 | `php artisan migrate` | The site's own migrations, which create the add-on's tables below. |
 
@@ -18,6 +18,13 @@ Each is served under Statamic's action prefix, checks the session's CSRF token, 
 | `POST /!/aether-lms/complete/{entry}` | `lms_complete` | Marks a lesson or topic complete, completing the course with its last lesson. |
 | `POST /!/aether-lms/quiz/{quiz}` | `lms_quiz` | Scores a submission and records an attempt. |
 
+The certificate routes are read with `GET`, so they carry no CSRF token; both share the `certificates.requests_per_minute` limit.
+
+| Route | Who | Does |
+| --- | --- | --- |
+| `GET /!/aether-lms/certificates/{code}` | Anyone | Says whether the code is valid, with the course and the completion date and nothing about the learner. An unknown code answers 404. |
+| `GET /!/aether-lms/certificates/{code}/download` | The certificate's learner, and staff | Sends the PDF, rendering and storing it on the first download. Anyone else gets 403; a render that fails answers 503. |
+
 ## Tables
 
 | Table | Holds |
@@ -25,6 +32,7 @@ Each is served under Statamic's action prefix, checks the session's CSRF token, 
 | `lms_enrollments` | One row per learner and course: when they enrolled, when they completed it, and whether the row was written through a user group. |
 | `lms_progress` | One row per learner and completed lesson or topic. |
 | `lms_quiz_attempts` | Each quiz attempt: score, percentage, passed, pending review, and the answers submitted. |
+| `lms_certificate_issued` | One row per learner and course whose completion issued a certificate: the name, course title and completion date as issued, the template, the verification code, and where the PDF is stored once rendered. Created only by `UAMSWeb\Aether\Lms\Certificates\CertificateIssuer`. |
 
 A learner and an entry are stored by their Statamic ids. Every read and write goes through `UAMSWeb\Aether\Lms\Records\LearnerRecords`.
 
@@ -36,3 +44,4 @@ A learner and an entry are stored by their Statamic ids. Every read and write go
 | `UAMSWeb\Aether\Lms\Events\LessonCompleted` | A learner completes a lesson or topic for the first time. |
 | `UAMSWeb\Aether\Lms\Events\QuizPassed` | A quiz attempt passes and no answer waits on review. |
 | `UAMSWeb\Aether\Lms\Events\CourseCompleted` | A learner's enrollment in a course is completed for the first time. |
+| `UAMSWeb\Aether\Lms\Events\CertificateIssued` | A learner is issued a certificate for a course, once per learner and course. |
