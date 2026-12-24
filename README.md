@@ -2,7 +2,7 @@
 
 A Statamic add-on for courses, lessons, topics and quizzes: it enrolls users, records their progress and quiz attempts, and issues certificates. It is the Statamic replacement for LearnDash on UAMS sites, tracked by [`UAMS-Web/aether-lms#18`](https://github.com/UAMS-Web/aether-lms/issues/18).
 
-The add-on is at its starting point: it holds the service provider and a configuration file with one switch per planned feature, and the features themselves are planned in this repository's issues.
+The add-on holds the course, lesson and topic structure and a configuration file with one switch per planned feature. The other features are planned in this repository's issues.
 
 ## Requirements
 
@@ -21,6 +21,20 @@ Statamic discovers the service provider through `extra.laravel.providers` in `co
 ```bash
 php artisan vendor:publish --tag=aether-lms-config
 ```
+
+## Courses, lessons and topics
+
+The add-on serves the blueprints of three collections: `lms_courses`, `lms_lessons` and `lms_topics`. A course has an access mode (`open`, `free` or `closed`), a summary and its lessons in order. A lesson belongs to one course and lists its topics in order. A topic belongs to one lesson. Lessons and topics are built with the page builder, whose video sets import the `digital_source_type` fieldset from the site itself, as [`aether-shared`'s reference](https://github.com/UAMS-Web/aether-shared/wiki/Reference) describes. A lesson saved without a course, or a topic without a lesson, fails validation.
+
+The collections themselves live in the site's content, so create them once:
+
+```bash
+php artisan aether-lms:install-collections
+```
+
+The command creates only the collections that are missing and leaves an existing one as it is, so it is safe to run again. With `features.structure` off it creates nothing and the blueprints are not served.
+
+Statamic 6.43 and 6.44 cannot read a collection blueprint served from an add-on, so a site on either release applies `statamic-blueprint-namespace-slash.patch` from [`uams-web/patches-statamic-cms`](https://github.com/UAMS-Web/patches-statamic-cms). Statamic 6.45.0 carries the fix.
 
 ## License
 

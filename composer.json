@@ -31,7 +31,13 @@
     "autoload-dev": {
         "psr-4": {
             "UAMSWeb\\Aether\\Lms\\Tests\\": "tests/"
-        }
+        },
+        "files": [
+            "tests/Support/TypeNarrowing.php",
+            "tests/Support/ContentDirectory.php",
+            "tests/Support/CourseOutline.php",
+            "tests/Support/ControlPanel.php"
+        ]
     },
     "extra": {
         "statamic": {
@@ -62,7 +68,8 @@
         "pestphp/pest-plugin-phpstan": "^5.2",
         "rector/rector": "^2.7",
         "uams-web/patches-orchestra-testbench-core": "^1.3.0",
-        "uams-web/patches-pest-plugin-mutate": "^1.4.0"
+        "uams-web/patches-pest-plugin-mutate": "^1.4.0",
+        "uams-web/patches-statamic-cms": "^1.5.0"
     },
     "config": {
         "sort-packages": true,

@@ -25,8 +25,8 @@ return [
     |
     | One switch per feature, each on by default. Turning one off disables
     | that feature alone. A switch missing from a published copy of this file
-    | counts as on. No feature is built yet: each switch names the ticket that
-    | builds what it turns off.
+    | counts as on. Each switch names the ticket that builds what it turns
+    | off; a switch whose ticket is still open turns off nothing yet.
     |
     | structure     Course, lesson and topic collections and their
     |               blueprints (#5).

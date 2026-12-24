@@ -1,0 +1,44 @@
+title: Course
+tabs:
+  main:
+    display: Main
+    sections:
+      -
+        fields:
+          -
+            handle: title
+            field:
+              type: text
+              required: true
+              display: Title
+              validate:
+                - required
+          -
+            handle: access_mode
+            field:
+              type: button_group
+              display: 'Access mode'
+              instructions: 'Open: anyone may view it. Free: a signed-in user enrolls themselves. Closed: staff enroll learners.'
+              options:
+                open: Open
+                free: Free
+                closed: Closed
+              default: open
+              validate:
+                - required
+                - 'in:open,free,closed'
+          -
+            handle: summary
+            field:
+              type: textarea
+              display: Summary
+              instructions: 'Shown with the course in lists and at the top of the course page.'
+          -
+            handle: lessons
+            field:
+              type: entries
+              display: Lessons
+              instructions: 'The lessons in the order a learner takes them.'
+              collections:
+                - lms_lessons
+              mode: default
