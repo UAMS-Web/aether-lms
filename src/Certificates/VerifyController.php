@@ -46,6 +46,7 @@ final readonly class VerifyController
                 'code' => $certificate->code,
                 'course_title' => $certificate->course_title,
                 'completed_on' => CertificateDocument::date($certificate, CertificateDocument::lang($certificate)),
+                'completed_lang' => CertificateDocument::lang($certificate),
             ]
             : ['valid' => false, 'code' => substr(CertificateIssuer::normalize($code), 0, 32)];
 

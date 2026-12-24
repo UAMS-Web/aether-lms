@@ -9,6 +9,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\Log;
 use Statamic\Entries\Entry as StatamicEntry;
+use Statamic\Facades\Antlers;
 use Statamic\Facades\Entry as Entries;
 use UAMSWeb\Aether\Lms\Certificates\CertificateDocument;
 use UAMSWeb\Aether\Lms\Records\IssuedCertificate;
@@ -165,9 +166,13 @@ it('prints the completion date in the configured timezone', function (string $zo
     expect($certificate->timezone)->toBe($zone)
         ->and(app(CertificateDocument::class)->html($certificate))->toContain('<span class="lms-certificate-date">'.$expected.'</span>')
         ->and(CertificateDocument::date($certificate, CertificateDocument::lang($certificate)))->toBe($expected);
-    $this->get('/!/aether-lms/certificates/'.$certificate->code)->assertOk()->assertSee($expected);
+    $this->get('/!/aether-lms/certificates/'.$certificate->code)->assertOk()->assertSee('<dd lang="en">'.$expected.'</dd>', false);
+    $this->actingAs(certificateLearner('learner', 'Learner'));
+    expect((string) Antlers::parse('{{ lms_dashboard }}{{ certificates }}{{ completed_on }}|{{ completed_date }}{{ /certificates }}{{ /lms_dashboard }}', [], trusted: true))
+        ->toBe($expected.'|'.Date::parse($expected)->format('Y-m-d'));
 })->with([
     'Central' => ['America/Chicago', 'December 24, 2026'],
+    'a Central alias' => ['US/Central', 'December 24, 2026'],
     'UTC' => ['UTC', 'December 25, 2026'],
 ]);
 
@@ -202,4 +207,16 @@ it('prints a certificate issued before the zone and language were kept as it alw
 
     // Expect the application's zone and the course's site language, as before this change
     expect(app(CertificateDocument::class)->html($certificate))->toContain('<html lang="en">')->toContain('December 25, 2026');
+});
+
+it("prints a certificate whose kept zone PHP no longer knows in the application's timezone, saying so", function (): void {
+    // Issue in Central time, then store a zone PHP does not know, as a later timezone database might leave one
+    config()->set('aether-lms.certificates.timezone', 'America/Chicago');
+    $certificate = issuedOnChristmasEve();
+    IssuedCertificate::query()->whereKey($certificate->id)->update(['timezone' => 'America/Gone']);
+    $log = Log::spy();
+
+    // Expect the application's zone, and a warning naming the certificate and the zone
+    expect(app(CertificateDocument::class)->html($certificate->refresh()))->toContain('December 25, 2026');
+    $log->shouldHaveReceived('warning')->withArgs(fn (string $message, array $context): bool => str_contains($message, 'the timezone it was issued in') && $context === ['code' => $certificate->code, 'timezone' => 'America/Gone']);
 });

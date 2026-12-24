@@ -98,7 +98,7 @@ final class Certificates
         // Take the configured zone, saying so when it is not one PHP knows
         $zone = config('aether-lms.certificates.timezone');
         if (is_string($zone) && $zone !== '') {
-            if (in_array($zone, \DateTimeZone::listIdentifiers(), true)) {
+            if (self::isTimezone($zone)) {
                 return $zone;
             }
 
@@ -109,6 +109,23 @@ final class Certificates
         $application = config('app.timezone');
 
         return is_string($application) && $application !== '' ? $application : 'UTC';
+    }
+
+    /**
+     * Whether PHP knows a timezone by this name, aliases such as `US/Central` included.
+     *
+     * @param  string  $zone  The name.
+     * @return bool True when PHP accepts it.
+     */
+    public static function isTimezone(string $zone): bool
+    {
+        try {
+            new \DateTimeZone($zone);
+
+            return true;
+        } catch (\Exception) {
+            return false;
+        }
     }
 
     /**

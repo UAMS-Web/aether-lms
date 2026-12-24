@@ -11,6 +11,7 @@ use Statamic\Facades\Site;
 use Statamic\Facades\User;
 use Statamic\Sites\Site as SiteObject;
 use Statamic\Tags\Tags;
+use UAMSWeb\Aether\Lms\Certificates\CertificateDocument;
 use UAMSWeb\Aether\Lms\Certificates\CertificateIssuer;
 use UAMSWeb\Aether\Lms\Certificates\Certificates;
 use UAMSWeb\Aether\Lms\Certificates\DownloadController;
@@ -38,7 +39,8 @@ use UAMSWeb\Aether\Lms\Structure\Structure;
  * `completed_at`, `next_lesson_title`, `next_lesson_url` and, once a certificate
  * is issued, `certificate_url`. `certificates` lists every certificate issued to
  * the learner, newest first, with `code`, `course_title` (as issued),
- * `completed_at`, `issued_at`, `download_url` and `verify_url`; `attempts` lists
+ * `completed_at`, `completed_on` (the date as the certificate prints it),
+ * `completed_date` (that date as `Y-m-d`), `issued_at`, `download_url` and `verify_url`; `attempts` lists
  * their latest quiz attempts, up to the `attempts` parameter (5 by default), with
  * `quiz_title`, `quiz_url` and `quiz_page_title` (the lesson, topic or course it is taken on), `percentage`, `passed`, `pending_review` and
  * `submitted_at`. `course_count`, `certificates_enabled` and `quizzes_enabled` say
@@ -234,6 +236,8 @@ final class LmsDashboard extends Tags
                 'code' => $certificate->code,
                 'course_title' => $certificate->course_title,
                 'completed_at' => $certificate->completed_at,
+                'completed_on' => CertificateDocument::date($certificate, CertificateDocument::lang($certificate)),
+                'completed_date' => CertificateDocument::completedAt($certificate)->format('Y-m-d'),
                 'issued_at' => $certificate->issued_at,
                 'download_url' => route(DownloadController::ROUTE, ['code' => $certificate->code]),
                 'verify_url' => route(VerifyController::ROUTE, ['code' => $certificate->code]),

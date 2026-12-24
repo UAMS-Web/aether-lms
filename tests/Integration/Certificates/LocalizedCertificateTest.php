@@ -9,11 +9,13 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Date;
 use Statamic\Entries\Collection as StatamicCollection;
 use Statamic\Entries\Entry;
+use Statamic\Facades\Antlers;
 use Statamic\Facades\Collection;
 use Statamic\Facades\Entry as Entries;
 use Statamic\Facades\Site;
 use UAMSWeb\Aether\Lms\Certificates\CertificateDocument;
 use UAMSWeb\Aether\Lms\Certificates\Certificates;
+use UAMSWeb\Aether\Lms\Quizzes\Quizzes;
 use UAMSWeb\Aether\Lms\Records\IssuedCertificate;
 use UAMSWeb\Aether\Lms\Records\LearnerRecords;
 
@@ -64,35 +66,48 @@ it("issues the certificate of a template that names the course's localization", 
 });
 
 /**
- * Complete the course with the given site current, as a learner finishing its last lesson on that site's page does.
+ * Complete the course as a learner does: by sending the lesson's complete form,
+ * or passing its quiz, from a page of the given site.
  *
- * @param  string  $site  The site handle.
+ * @param  string  $page  The address of the page the form is sent from.
+ * @param  string  $form  `complete` or `quiz`.
  * @return IssuedCertificate The certificate issued.
  */
-function completedIn(string $site): IssuedCertificate
+function completedFrom(string $page, string $form = 'complete'): IssuedCertificate
 {
     certificateTemplate('template', 'course');
-    Site::setCurrent($site);
+    test()->actingAs(certificateLearner('learner', 'Learner'));
     Date::setTestNow('2026-12-24 15:00:00');
-    app(LearnerRecords::class)->completeCourse('learner', 'course');
+    if ($form === 'quiz') {
+        mustBe(StatamicCollection::class, Collection::make(Quizzes::COLLECTION), 'quiz collection')->save();
+        outlineEntry(Quizzes::COLLECTION, 'check', ['title' => 'Check', 'owner' => 'course-lesson', 'pass_percent' => 80, 'questions' => [
+            ['id' => 'q1', 'type' => 'choice', 'enabled' => true, 'question' => 'Pick', 'question_fieldtype' => 'radio', 'weighted_score_query' => false, 'options' => [
+                ['id' => 'a', 'is_correct' => true, 'label' => 'Right'],
+            ]],
+        ]]);
+        test()->from(url($page))->post('/!/aether-lms/quiz/check', ['q1' => 'Right'])->assertRedirect();
+    } else {
+        test()->from(url($page))->post('/!/aether-lms/complete/course-lesson')->assertRedirect();
+    }
+
     Date::setTestNow();
-    Site::setCurrent('en');
 
     return IssuedCertificate::query()->sole();
 }
 
-it('writes the certificate in the language of the localization the learner completed', function (string $site, string $lang, string $date): void {
-    $certificate = completedIn($site);
+it('writes the certificate in the language of the localization the learner completed', function (string $page, string $form, string $lang, string $date): void {
+    $certificate = completedFrom($page, $form);
 
     // Expect the language kept, and the document and its date in it
     expect($certificate->lang)->toBe($lang)
         ->and(app(CertificateDocument::class)->html($certificate))->toContain('<html lang="'.$lang.'">')->toContain('<span class="lms-certificate-date">'.$date.'</span>');
 })->with([
-    'the French localization' => ['fr', 'fr', 'décembre 24, 2026'],
-    'the origin course' => ['en', 'en', 'December 24, 2026'],
+    'the French lesson completed' => ['/fr/lms_lessons/course-lesson', 'complete', 'fr', 'décembre 24, 2026'],
+    'the French quiz passed' => ['/fr/lms_lessons/course-lesson', 'quiz', 'fr', 'décembre 24, 2026'],
+    'the origin lesson completed' => ['/lms_lessons/course-lesson', 'complete', 'en', 'December 24, 2026'],
 ]);
 
-it("falls back to the origin's language when the localization's site names none, or the localization is not live", function (string $site): void {
+it("falls back to the origin's language when the localization's site names none, or the localization is not live", function (string $page): void {
     // Localize the course into a site that names no language, and unpublish the French course
     $localization = mustBe(Entry::class, mustBe(Entry::class, Entries::find('course'), 'course')->makeLocalization('none'), 'course in the site with no language');
     $localization->id('course-none');
@@ -104,5 +119,20 @@ it("falls back to the origin's language when the localization's site names none,
     $french->save();
 
     // Expect the origin's language
-    expect(completedIn($site)->lang)->toBe('en');
-})->with(['a site with no language' => 'none', 'a draft localization' => 'fr']);
+    expect(completedFrom($page)->lang)->toBe('en');
+})->with(['a site with no language' => '/none/lms_lessons/course-lesson', 'a draft localization' => '/fr/lms_lessons/course-lesson']);
+
+it("issues a certificate a tag finds missing in the origin's language, as no page names where the course was completed", function (): void {
+    // Complete the course with certificates off, then turn them on and let the French site's tag issue it
+    config()->set('aether-lms.features.certificates', false);
+    app(LearnerRecords::class)->completeCourse('learner', 'course');
+    config()->set('aether-lms.features.certificates', true);
+    certificateTemplate('template', 'course');
+    Site::setCurrent('fr');
+    test()->actingAs(certificateLearner('learner', 'Learner'));
+    Antlers::parse('{{ lms_certificate }}', ['id' => 'course-fr'], trusted: true);
+    Site::setCurrent('en');
+
+    // Expect the origin's language
+    expect(IssuedCertificate::query()->sole()->lang)->toBe('en');
+});

@@ -4,9 +4,11 @@ declare(strict_types=1);
 
 namespace UAMSWeb\Aether\Lms\Certificates;
 
+use Carbon\CarbonImmutable;
 use Illuminate\Contracts\Cache\LockTimeoutException;
 use Illuminate\Contracts\Filesystem\Filesystem;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 use League\Flysystem\FilesystemException;
 use Statamic\Assets\Asset;
@@ -35,6 +37,11 @@ final readonly class CertificateDocument
      * The heading used when the certificate's template has been deleted or has none.
      */
     public const string DEFAULT_HEADING = 'Certificate of Completion';
+
+    /**
+     * The request attribute naming the site whose page a completion was submitted from.
+     */
+    public const string COMPLETED_IN = 'aether-lms.completed-in-site';
 
     /**
      * The body used when the certificate's template has been deleted or has none.
@@ -210,12 +217,34 @@ final readonly class CertificateDocument
     public static function date(IssuedCertificate $certificate, string $lang): string
     {
         $format = config('aether-lms.certificates.date_format');
-        $completed = $certificate->completed_at;
-        if (is_string($certificate->timezone) && in_array($certificate->timezone, \DateTimeZone::listIdentifiers(), true)) {
-            $completed = $completed->setTimezone($certificate->timezone);
+
+        return self::completedAt($certificate)->settings(['locale' => $lang])->translatedFormat(is_string($format) && $format !== '' ? $format : 'F j, Y');
+    }
+
+    /**
+     * When the learner completed the course, in the timezone the certificate was issued in.
+     *
+     * A certificate issued before the zone was kept, or whose kept zone PHP no
+     * longer knows, is in the application's timezone; the second is logged, since
+     * the date it prints may then differ from its stored PDF.
+     *
+     * @param  IssuedCertificate  $certificate  The certificate.
+     * @return CarbonImmutable The completion time.
+     */
+    public static function completedAt(IssuedCertificate $certificate): CarbonImmutable
+    {
+        $zone = $certificate->timezone;
+        if (! is_string($zone) || $zone === '') {
+            return $certificate->completed_at;
         }
 
-        return $completed->settings(['locale' => $lang])->translatedFormat(is_string($format) && $format !== '' ? $format : 'F j, Y');
+        if (! Certificates::isTimezone($zone)) {
+            Log::warning('Aether LMS printed a certificate date in the application timezone: the timezone it was issued in is not one PHP knows.', ['code' => $certificate->code, 'timezone' => $zone]);
+
+            return $certificate->completed_at;
+        }
+
+        return $certificate->completed_at->setTimezone($zone);
     }
 
     /**
@@ -269,19 +298,38 @@ final readonly class CertificateDocument
     }
 
     /**
+     * Remember, for this request, the site of the page a completion was submitted from.
+     *
+     * The complete and quiz forms post to action routes, which Statamic serves
+     * in the default site whatever page they came from, so the controllers name
+     * the site the way Statamic's own form controller does: by the address of
+     * the page that sent the form.
+     *
+     * @param  string  $url  The page's address.
+     */
+    public static function completingFrom(string $url): void
+    {
+        $site = Site::findByUrl($url);
+        if ($site instanceof SiteObject) {
+            request()->attributes->set(self::COMPLETED_IN, $site->handle());
+        }
+    }
+
+    /**
      * The language a certificate for a course is issued in now: that of the
-     * course's localization in the current site, the one the learner completed,
-     * or the origin course's when that localization is missing, not live, or its
-     * site names no language.
+     * course's localization in the site whose page completed it, or the origin
+     * course's when no page named a site (a certificate issued later, from a
+     * tag), or that localization is missing, not live, or its site names no
+     * language.
      *
      * @param  Entry  $course  The course, as written.
      * @return string The language, such as `fr`.
      */
     public static function langFor(Entry $course): string
     {
-        // Take the current site's live localization, the one the learner completed it in
-        $current = Site::current();
-        $localized = $current instanceof SiteObject ? $course->in($current->handle()) : null;
+        // Take the live localization in the site the completion was submitted from
+        $handle = request()->attributes->get(self::COMPLETED_IN);
+        $localized = is_string($handle) ? $course->in($handle) : null;
         $localized = $localized instanceof Entry ? CourseOutline::live($localized, Structure::COURSES) : null;
 
         $lang = $localized instanceof Entry ? self::siteLang($localized->site()) : null;
