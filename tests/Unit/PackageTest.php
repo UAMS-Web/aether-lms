@@ -22,3 +22,19 @@ it('lists its service provider in composer.json so the host discovers it', funct
     // Expect the provider among the discovered providers
     expect($manifest['extra']['laravel']['providers'])->toContain(ServiceProvider::class);
 });
+
+it('requires the add-ons it builds on', function (string $package): void {
+    // Read composer.json and confirm it was readable
+    $contents = file_get_contents(__DIR__.'/../../composer.json');
+    expect($contents)->toBeString();
+
+    // Decode the manifest
+    /** @var array{require: array<string, string>} $manifest */
+    $manifest = json_decode((string) $contents, true, flags: JSON_THROW_ON_ERROR);
+
+    // Expect the add-on among the runtime requirements
+    expect($manifest['require'])->toHaveKey($package);
+})->with([
+    'quiz scoring' => 'uams-web/aether-form-settings',
+    'page builder blocks' => 'uams-web/aether-page-builder',
+]);
