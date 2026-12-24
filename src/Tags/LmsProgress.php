@@ -51,8 +51,10 @@ final class LmsProgress extends Tags
         // Keep the page out of every cache: what it shows depends on who asks
         request()->attributes->set(EnrollmentGuard::PER_USER, true);
 
-        // Give the pair every count, and the single tag the whole percentage
-        $values = $progress->of(User::current(), $course);
+        // Complete an enrollment the course's lessons no longer hold open, then give the pair every count, and the single tag the whole percentage
+        $user = User::current();
+        $progress->settle($user, $course);
+        $values = $progress->of($user, $course);
         if ($this->isPair) {
             return "{$this->parse($values)}";
         }
