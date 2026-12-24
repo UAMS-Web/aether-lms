@@ -112,7 +112,7 @@ final class Certificates
     }
 
     /**
-     * Whether PHP knows a timezone by this name, aliases such as `US/Central` included.
+     * Whether PHP accepts a timezone by this name, including an alias such as `US/Central` where the server's timezone database holds it.
      *
      * @param  string  $zone  The name.
      * @return bool True when PHP accepts it.
