@@ -107,7 +107,7 @@ abstract class TestCase extends AddonTestCase
 
     /**
      * Give each parallel worker its own license-check cache, after Statamic's
-     * test case sets the shared one, and its own search index directory.
+     * test case sets the shared one.
      *
      * Every authenticated Control Panel page asks Statamic's license check, which
      * takes a file lock in the `outpost` cache store. Statamic's `AddonTestCase`
@@ -137,12 +137,6 @@ abstract class TestCase extends AddonTestCase
         if ($path !== null) {
             $app['config']->set('cache.stores.outpost.path', $path);
         }
-
-        // Point the search indexes at this worker's directory, if any
-        $search = self::searchIndexPath($_SERVER['TEST_TOKEN'] ?? null);
-        if ($search !== null) {
-            $app['config']->set('statamic.search.drivers.local.path', $search);
-        }
     }
 
     /**
@@ -155,25 +149,6 @@ abstract class TestCase extends AddonTestCase
     public static function outpostCachePath(mixed $token): ?string
     {
         return is_string($token) || is_int($token) ? storage_path("framework/cache/outpost-data-{$token}") : null;
-    }
-
-    /**
-     * The search index directory for a parallel worker token, or null outside a
-     * parallel run.
-     *
-     * Saving an entry updates Statamic's local search indexes, and the first save
-     * creates their directory with a check followed by a `mkdir()` that is not
-     * forced. When every worker shares Statamic's one directory, two workers that
-     * both find it missing race, and the loser fails its test with
-     * "mkdir(): File exists" (UAMS-Web/aether-lms#38). A directory per worker
-     * leaves one process to create each.
-     *
-     * @param  mixed  $token  The parallel worker token, or null outside a parallel run.
-     * @return ?string The worker's search index directory, or null without a usable token.
-     */
-    public static function searchIndexPath(mixed $token): ?string
-    {
-        return is_string($token) || is_int($token) ? storage_path("statamic/search-{$token}") : null;
     }
 
     /**
