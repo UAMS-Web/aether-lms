@@ -49,8 +49,8 @@ name: CI
 # removing a plain job here means changing the `CI` job's `needs:` list in the same change: a job
 # left out of it is required by nothing. The chain's `aggregate-needs` job runs
 # `check-aggregate-needs.mjs`, which fails, naming the job, when the list and the jobs drift apart.
-# A job can only `needs:` jobs in its own workflow, so the aggregate lives here and not in the
-# synced `synced-checks.yml`.
+# A job can only `needs:` jobs in its own workflow, so the aggregate lives here, beside the jobs
+# it names, and not in the called chain.
 
 on:
   pull_request:
