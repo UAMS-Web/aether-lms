@@ -40,9 +40,9 @@ use UAMSWeb\Aether\Lms\Structure\Structure;
  * the learner, newest first, with `code`, `course_title` (as issued),
  * `completed_at`, `issued_at`, `download_url` and `verify_url`; `attempts` lists
  * their latest quiz attempts, up to the `attempts` parameter (5 by default), with
- * `quiz_title`, `quiz_url` (the lesson or topic it is taken on), `percentage`, `passed`, `pending_review` and
+ * `quiz_title`, `quiz_url` and `quiz_page_title` (the lesson, topic or course it is taken on), `percentage`, `passed`, `pending_review` and
  * `submitted_at`. `course_count`, `certificates_enabled` and `quizzes_enabled` say
- * what there is to show. Dates are given as dates, for the view to format.
+ * what there is to show; `attempts="0"` leaves the quiz section out. Dates are given as dates, for the view to format.
  *
  * It renders nothing for a visitor, or while the dashboard or the course structure
  * is off. Like the progress tags, it completes an enrollment whose lessons are all
@@ -94,7 +94,7 @@ final class LmsDashboard extends Tags
             'course_count' => count($courses),
             'certificates_enabled' => Certificates::enabled(),
             'certificates' => Certificates::enabled() ? self::certificates($userId) : [],
-            'quizzes_enabled' => Quizzes::enabled(),
+            'quizzes_enabled' => Quizzes::enabled() && (! is_int($limit) || $limit > 0),
             'attempts' => Quizzes::enabled() ? self::attempts($userId, is_int($limit) ? max(0, $limit) : self::ATTEMPTS) : [],
         ];
 
@@ -110,6 +110,10 @@ final class LmsDashboard extends Tags
 
     /**
      * The learner's enrollments in live courses, newest first, with their progress.
+     *
+     * A course in progress is left out when the learner may no longer open it, as
+     * when the user group that enrolled them no longer holds them; a completed
+     * course stays, with its certificate.
      *
      * @param  UserContract  $user  The signed-in learner.
      * @param  string  $userId  The learner's id.
@@ -128,6 +132,11 @@ final class LmsDashboard extends Tags
                 continue;
             }
 
+            // Leave out a course still in progress that the learner may no longer open, as when they left the group that enrolled them
+            if ($enrollment->completed_at === null && ! app(CourseAccess::class)->canView($user, $origin)) {
+                continue;
+            }
+
             // Show the course as the current site has it, where it is live there
             $course = self::inCurrentSite($origin);
 
@@ -139,7 +148,7 @@ final class LmsDashboard extends Tags
 
             $counts = $progress->of($user, $origin);
             $next = $enrollment->completed_at === null ? $this->nextLesson($user, $origin) : null;
-            $next = $next instanceof Entry ? CourseAccess::inSite($next, $course) : null;
+            $next = $next instanceof Entry ? (CourseOutline::live(CourseAccess::inSite($next, $course), Structure::LESSONS) ?? $next) : null;
             $certificate = $enrollment->completed_at !== null && Certificates::enabled() ? self::certificateFor($enrollment) : null;
             $rows[] = [
                 'course_id' => CourseAccess::entryId($origin),
@@ -180,17 +189,19 @@ final class LmsDashboard extends Tags
     }
 
     /**
-     * A course's localization in the current site, where it is live there, or the course as written.
+     * An entry's localization in the current site, where it is live there, or the entry as written.
      *
-     * @param  Entry  $origin  The course, as written.
-     * @return Entry The course to show.
+     * @param  Entry  $entry  The entry, as written, or one of its localizations.
+     * @return Entry The entry to show.
      */
-    private static function inCurrentSite(Entry $origin): Entry
+    private static function inCurrentSite(Entry $entry): Entry
     {
+        $origin = CourseAccess::origin($entry);
         $site = Site::current();
         $localized = $site instanceof SiteObject ? $origin->in($site->handle()) : null;
+        $collection = $origin->collectionHandle();
 
-        return CourseOutline::live($localized, Structure::COURSES) ?? $origin;
+        return is_string($collection) ? CourseOutline::live($localized, $collection) ?? $origin : $origin;
     }
 
     /**
@@ -242,38 +253,34 @@ final class LmsDashboard extends Tags
     private static function attempts(string $userId, int $limit): array
     {
         $rows = [];
-        foreach (app(LearnerRecords::class)->attempts($userId) as $attempt) {
-            if (count($rows) >= $limit) {
-                break;
-            }
+        if ($limit === 0) {
+            return $rows;
+        }
 
-            // Skip an attempt at a quiz that is gone
+        // Read the newest first in pages, without the answers, and stop once the list is full
+        $attempts = QuizAttempt::query()
+            ->select(['id', 'quiz_id', 'percentage', 'passed', 'pending_review', 'submitted_at'])
+            ->where('user_id', $userId)
+            ->orderByDesc('submitted_at')
+            ->orderByDesc('id')
+            ->lazy(50);
+        foreach ($attempts as $attempt) {
+            // Skip an attempt at a quiz that is gone or no longer live
             $found = Entries::find($attempt->quiz_id);
-            $quiz = $found instanceof Entry && $found->collectionHandle() === Quizzes::COLLECTION ? self::inCurrentSiteOrAsFound($found) : null;
+            $quiz = $found instanceof Entry ? CourseOutline::live(CourseAccess::origin($found), Quizzes::COLLECTION) : null;
             if (! $quiz instanceof Entry) {
                 continue;
             }
 
-            // Link to the lesson or topic the quiz is taken on
+            // Link to the page the quiz is taken on
             $owner = QuizTaking::ownerOf($quiz);
-            $rows[] = self::attemptRow($attempt, $quiz, $owner instanceof Entry ? self::inCurrentSiteOrAsFound($owner) : null);
+            $rows[] = self::attemptRow($attempt, self::inCurrentSite($quiz), $owner instanceof Entry ? self::inCurrentSite($owner) : null);
+            if (count($rows) >= $limit) {
+                break;
+            }
         }
 
         return $rows;
-    }
-
-    /**
-     * An entry's localization in the current site, or the entry as found.
-     *
-     * @param  Entry  $entry  An entry.
-     * @return Entry The entry to show.
-     */
-    private static function inCurrentSiteOrAsFound(Entry $entry): Entry
-    {
-        $site = Site::current();
-        $localized = $site instanceof SiteObject ? CourseAccess::origin($entry)->in($site->handle()) : null;
-
-        return $localized instanceof Entry ? $localized : $entry;
     }
 
     /**
@@ -281,7 +288,7 @@ final class LmsDashboard extends Tags
      *
      * @param  QuizAttempt  $attempt  The attempt.
      * @param  Entry  $quiz  The quiz, as the current site has it.
-     * @param  ?Entry  $owner  The lesson or topic the quiz is taken on, or null when it has none live.
+     * @param  ?Entry  $owner  The lesson, topic or course the quiz is taken on, or null when it has none live.
      * @return array<string, mixed> The row.
      */
     private static function attemptRow(QuizAttempt $attempt, Entry $quiz, ?Entry $owner): array
@@ -289,6 +296,7 @@ final class LmsDashboard extends Tags
         return [
             'quiz_title' => $quiz->value('title'),
             'quiz_url' => $owner instanceof Entry ? CourseAccess::url($owner) : null,
+            'quiz_page_title' => $owner?->value('title'),
             'percentage' => $attempt->percentage,
             'passed' => $attempt->passed,
             'pending_review' => $attempt->pending_review,

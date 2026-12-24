@@ -108,14 +108,14 @@ it("renders the add-on's view with headings, lists, links and escaped titles", f
     $html = renderDashboard();
 
     // Expect each section's heading, the rows as list items, and the links each row needs
-    expect($html)->toContain('<h2 id="lms-dashboard-courses">My courses</h2>')
-        ->toContain('<h2 id="lms-dashboard-certificates">Certificates</h2>')
-        ->toContain('<h2 id="lms-dashboard-attempts">Recent quiz attempts</h2>')
-        ->toContain('<a href="/lms_lessons/doing-two">Continue with Second lesson</a>')
+    expect($html)->toContain('<h2>My courses</h2>')
+        ->toContain('<h2>Certificates</h2>')
+        ->toContain('<h2>Recent quiz attempts</h2>')
+        ->toContain('<a href="/lms_lessons/doing-two">Continue with Second lesson<span class="sr-only"> in Doing</span></a>')
         ->toContain('<progress class="lms-dashboard__progress" max="100" value="50" aria-label="Progress in Doing">50%</progress>')
         ->toContain('Completed <time datetime="2026-12-24">December 24, 2026</time>')
         ->toContain("<a href=\"http://localhost/!/aether-lms/certificates/{$this->code}/download\">Download your certificate<span class=\"sr-only\"> for Done &amp; dusted</span></a>")
-        ->toContain('<a href="/lms_lessons/doing-one">Check-in</a>:')
+        ->toContain('<a href="/lms_lessons/doing-one">Check-in<span class="sr-only">, on doing-one</span></a>:')
         ->and(substr_count($html, '<li class="lms-dashboard__course'))->toBe(2)
         ->and($html)->not->toContain('<h1');
 });
@@ -217,3 +217,45 @@ it('lists the latest attempts up to the limit, newest first', function (int $lim
     'all' => [5, '0r;40;100;'],
     'none' => [0, ''],
 ]);
+
+it('escapes every title it prints, as text and in an attribute', function (): void {
+    // Give each entry a title carrying markup and quotes, and issue the certificate again under the new course title
+    foreach (['done' => 'D', 'doing' => 'C', 'doing-one' => 'P', 'doing-two' => 'L', 'quiz' => 'Q'] as $id => $mark) {
+        certificateRetitle($id, "<b>\"{$mark}\"</b>");
+    }
+    IssuedCertificate::query()->delete();
+    $this->actingAs($this->learner);
+    $html = renderDashboard();
+
+    // Expect each title escaped wherever it is printed, and no raw markup
+    $counts = array_map(fn (string $mark): int => substr_count($html, "&lt;b&gt;&quot;{$mark}&quot;&lt;/b&gt;"), ['D' => 'D', 'C' => 'C', 'P' => 'P', 'L' => 'L', 'Q' => 'Q']);
+    expect($counts)->toBe(['D' => 5, 'C' => 3, 'P' => 1, 'L' => 1, 'Q' => 1])
+        ->and($html)->not->toContain('<b>');
+});
+
+it('leaves out a course in progress the learner may no longer open, as when they left the group that enrolled them', function (bool $member, string $expected): void {
+    // Enroll the learner in a closed course through a group, then keep them in it or not
+    enrollmentGroups($this->directory, 'cohort');
+    enrollmentCourse('grouped', 'closed');
+    outlineEntry(Structure::COURSES, 'grouped', ['access_mode' => 'closed', 'groups' => ['cohort'], 'lessons' => ['grouped-lesson']]);
+    app(LearnerRecords::class)->enrollThroughGroup('learner', 'grouped');
+    if ($member) {
+        $this->learner->groups(['cohort']);
+        $this->learner->save();
+    }
+    $this->actingAs($this->learner);
+
+    // Expect the course listed only while the learner may open it
+    expect(renderDashboard('{{ lms_dashboard }}{{ courses }}{{ course_id }};{{ /courses }}{{ /lms_dashboard }}'))->toBe($expected);
+})->with([
+    'still a member' => [true, 'doing;grouped;done;'],
+    'no longer a member' => [false, 'doing;done;'],
+]);
+
+it('leaves the quiz section out when it lists no attempts', function (): void {
+    // Render with a limit of 0
+    $this->actingAs($this->learner);
+
+    // Expect no quiz section
+    expect(renderDashboard('{{ lms_dashboard attempts="0" }}{{ if quizzes_enabled }}quizzes{{ /if }}{{ /lms_dashboard }}'))->toBe('');
+});
