@@ -32,7 +32,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        arm: [cold, precreated]
+        arm: [cold-fixed]
         shard: [1, 2, 3]
     steps:
       - uses: actions/checkout@v7
@@ -45,7 +45,7 @@ jobs:
           D=vendor/orchestra/testbench-core/laravel/storage/statamic/search
           failed=0; mk=0
           for i in $(seq 1 15); do
-            rm -rf "$D"
+            rm -rf "$D" "$D"-*
             if [ "${{ matrix.arm }}" = precreated ]; then mkdir -p "$D"; fi
             vendor/bin/pest --parallel --testsuite=Unit,Integration > run.log 2>&1; rc=$?
             n=$(grep -ac 'mkdir(): File exists' run.log)
