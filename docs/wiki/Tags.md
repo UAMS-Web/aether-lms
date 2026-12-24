@@ -1,4 +1,4 @@
-The four Antlers tags that put the add-on on a page. `lms_complete`, `lms_progress` and `lms_quiz` draw something different for each user, so a page that renders any of them is sent with `X-Statamic-Uncacheable` and `Cache-Control: private, no-store`, and the static cache never stores it. `lms_enroll` does not mark its page itself: the course's own page is kept out of the cache only when the course is `free` or `closed` (see below). To restyle `lms_enroll`, `lms_complete` or `lms_quiz`, copy its view from the add-on's `resources/views/` to the site's `resources/views/vendor/aether-lms/`.
+The Antlers tags that put the add-on on a page. `lms_complete`, `lms_progress`, `lms_quiz` and `lms_course_progress` draw something different for each user, so a page that renders any of them is sent with `X-Statamic-Uncacheable` and `Cache-Control: private, no-store`, and the static cache never stores it. `lms_course_list` marks its page only when it lists a `free` or `closed` course, and `lms_enroll` does not mark its page itself: the course's own page is kept out of the cache only when the course is `free` or `closed` (see below). To restyle `lms_enroll`, `lms_complete` or `lms_quiz`, copy its view from the add-on's `resources/views/` to the site's `resources/views/vendor/aether-lms/`.
 
 ## lms_enroll
 
@@ -54,3 +54,30 @@ A quiz form and the learner's result.
 ```
 
 A signed-in user who may view the course, and has attempts left, gets the form. A visitor gets a sign-in link, a user who is not enrolled the way to enroll, and a user at the attempt limit a note that none remain. After a submission the tag shows the percentage, pass or fail, the grade and each question's explanation. It has no pair form. View: `quiz.blade.php`.
+
+## lms_course_list
+
+The courses the **Course List** block shows. A pair, drawn once, giving `courses` and `total`. It lists the current site's published courses by title.
+
+```antlers
+{{ lms_course_list access_mode="free|closed" limit="6" }}
+    {{ courses }}<a href="{{ url }}">{{ title }}</a> {{ action }}{{ /courses }}
+{{ /lms_course_list }}
+```
+
+| Parameter | Meaning |
+| --- | --- |
+| `access_mode` | One mode, several separated by `\|`, or a list, such as a checkboxes field gives. Unknown modes are ignored; none lists every mode. |
+| `limit` | The most courses to list. |
+
+Each course gives `id`, `title`, `url`, `summary`, `access_mode`, `enrolled`, and `action`: `continue` for a `free` or `closed` course the user is enrolled in, `enroll` for a `free` course they are not while enrollment is on, and `view` otherwise. An `open` course takes no enrollment, so it always gives `enrolled` false and `view`. A course published in this site but a draft where it was written is left out. It draws nothing while the `blocks` or `structure` switch is off, or when no course matches.
+
+## lms_course_progress
+
+The signed-in learner's progress in one course, which the **Course Progress** block shows. A pair, drawn once.
+
+```antlers
+{{ lms_course_progress course="<course id>" }}{{ course_title }}: {{ completed }} of {{ total }}{{ /lms_course_progress }}
+```
+
+`course` takes an id, an entry or an entries field's value. It gives `course_id`, `course_title`, `course_url`, `percent`, `completed` and `total`. It draws nothing for a visitor, while the `blocks`, `structure` or `progress` switch is off, or when the course is not published in its site and where it was written. Unlike `lms_progress`, it never takes the course from the page.

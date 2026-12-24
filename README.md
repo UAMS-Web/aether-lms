@@ -139,6 +139,15 @@ Switch on a course's `Linear progression` to open its lessons in order. A lesson
 
 The two tags draw a different result for each user, so any page that renders either is sent uncacheable. To restyle the control or the locked page, copy `resources/views/complete.blade.php` or `locked.blade.php` to the site's `resources/views/vendor/aether-lms/`.
 
+## Page builder blocks
+
+While `features.blocks` and `features.structure` are on, the add-on registers two blocks with the page builder, so editors place them like any other block:
+
+- **Course List** (`uamsweb_block_lms_course_list`) lists the site's published courses by title, each with its summary and a link: *Continue* for a `free` or `closed` course the user is enrolled in, *Enroll* for a `free` course they are not (while enrollment is on), and *View course* otherwise, an `open` course always. Its *Access modes* boxes narrow it to some modes, and *Limit* caps how many it lists. A list holding a `free` or `closed` course is sent uncacheable, since its links depend on who asks; a list of `open` courses reads the same for everyone and stays cacheable.
+- **Course Progress** (`uamsweb_block_lms_course_progress`) shows the signed-in learner's progress in the course it names: the lessons completed of the total, and a progress bar. It shows a visitor nothing, and its page is always sent uncacheable.
+
+Each block draws nothing while the switches are off, so a page that stored one keeps rendering. To take one block out of the picker alone, list its handle in the page builder's `blocks.disabled` config; a page that already holds that block keeps drawing it. A site overrides a block's view at `resources/views/page_builder/_<handle>.antlers.html`, and can draw the same data itself with the `{{ lms_course_list }}` and `{{ lms_course_progress course="<id>" }}` tag pairs.
+
 ## License
 
 MIT. See [`LICENSE`](LICENSE).

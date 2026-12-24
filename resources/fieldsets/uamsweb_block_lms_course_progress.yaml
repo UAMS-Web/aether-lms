@@ -1,0 +1,29 @@
+title: 'UAMSWeb Block, Course Progress'
+fields:
+  -
+    handle: block_heading
+    field: aether-page-builder::uamsweb_common_block.block_heading
+    config:
+      display: 'Block Heading'
+      instructions: 'Even if this heading is hidden, it is necessary for accessibility.'
+      validate:
+        - required
+  -
+    handle: hide_block_heading
+    field: aether-page-builder::uamsweb_common_block.hide_block_heading
+  -
+    handle: background_color
+    field: aether-page-builder::uamsweb_common_block.background_color_simple
+  -
+    handle: course
+    field:
+      type: entries
+      display: Course
+      instructions: 'The course whose progress the signed-in learner sees.'
+      max_items: 1
+      mode: select
+      create: false
+      collections:
+        - lms_courses
+      validate:
+        - required

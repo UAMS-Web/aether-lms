@@ -6,6 +6,7 @@ use Illuminate\Filesystem\Filesystem;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Statamic\Entries\Collection as StatamicCollection;
 use Statamic\Entries\Entry;
+use Statamic\Facades\Antlers;
 use Statamic\Facades\Collection;
 use Statamic\Facades\Site;
 use UAMSWeb\Aether\Lms\Enrollment\CourseAccess;
@@ -102,4 +103,64 @@ it("does not find a lesson whose course is a draft where it was written, though 
 
     // Expect the lesson not found, as its course is unpublished
     $this->get('/lms_lessons/drafted-lesson')->assertNotFound();
+});
+
+it("lists only the current site's courses in the course list block, by the titles they inherit", function (): void {
+    // Give the course a summary, and localize a second course titled to sort before it into French
+    $free = mustBe(Entry::class, Statamic\Facades\Entry::find('free'), 'free');
+    $free->set('summary', 'The basics.');
+    $free->save();
+
+    $zeta = enrollmentCourse('zeta', 'free');
+    $zeta->set('title', 'Anatomy');
+    $zeta->save();
+
+    $zetaFrench = mustBe(Entry::class, $zeta->makeLocalization('fr'), 'zeta in French');
+    $zetaFrench->id('zeta-fr');
+    $zetaFrench->published(true);
+    $zetaFrench->save();
+
+    // Render the course list in each site
+    $list = fn (): string => (string) Antlers::parse('{{ lms_course_list }}{{ courses }}{{ id }}|{{ title }}|{{ summary }}|{{ url }},{{ /courses }}{{ /lms_course_list }}', [], trusted: true);
+    $english = $list();
+    Site::setCurrent('fr');
+    $french = $list();
+
+    // Expect each site's own entries, once, by title, the French ones with the title and summary they inherit
+    expect($english)->toBe('zeta|Anatomy||/lms_courses/zeta,free|free|The basics.|/lms_courses/free,')
+        ->and($french)->toBe('zeta-fr|Anatomy||/fr/lms_courses/zeta,free-fr|free|The basics.|/fr/lms_courses/free,');
+});
+
+it('shows a localized course its inherited title in the course progress block', function (): void {
+    // Render the French course's progress for a learner
+    $this->actingAs(enrollmentUser('learner'));
+    $html = (string) Antlers::parse('{{ lms_course_progress course="free-fr" }}{{ course_title }}{{ /lms_course_progress }}', [], trusted: true);
+
+    // Expect the title the localization inherits
+    expect($html)->toBe('free');
+});
+
+it('leaves out of both blocks a course that is a draft where it was written, though published in this site', function (): void {
+    // Write an open course in French as a draft, and publish its English localization
+    $course = mustBe(Entry::class, Statamic\Facades\Entry::make(), 'course');
+    $course->collection(Structure::COURSES);
+    $course->locale('fr');
+    $course->id('drafted');
+    $course->slug('drafted');
+    $course->published(false);
+    $course->data(['title' => 'Drafted', 'access_mode' => 'open']);
+    $course->save();
+
+    $english = mustBe(Entry::class, $course->makeLocalization('en'), 'drafted in English');
+    $english->id('drafted-en');
+    $english->published(true);
+    $english->save();
+
+    // Render the English list and the English localization's progress for a learner
+    $this->actingAs(enrollmentUser('learner'));
+    $list = (string) Antlers::parse('{{ lms_course_list }}{{ courses }}{{ id }},{{ /courses }}{{ /lms_course_list }}', [], trusted: true);
+    $progress = (string) Antlers::parse('{{ lms_course_progress course="drafted-en" }}x{{ /lms_course_progress }}', [], trusted: true);
+
+    // Expect only the published course listed, and no progress for the drafted one
+    expect($list)->toBe('free,')->and($progress)->toBe('');
 });

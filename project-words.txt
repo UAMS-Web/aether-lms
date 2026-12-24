@@ -13,6 +13,7 @@
 # `fieldsets` is Statamic's own name for its reusable field groups (american-english-prose, first category).
 # `uncacheable` is in Statamic's `X-Statamic-Uncacheable` header, which its static cache reads (american-english-prose, first category).
 # `nocache` is Statamic's tag that keeps a region out of the static cache (american-english-prose, first category).
+# `uamsweb` is the prefix of the page builder's block handles, such as `uamsweb_block_lms_course_list` (american-english-prose, first category).
 absint
 ABSPATH
 acfcdt
@@ -601,6 +602,7 @@ uamshealth
 uamshealthmu
 uamsnow
 uamspeople
+uamsweb
 uamswppusher
 uasys
 ueberdosis

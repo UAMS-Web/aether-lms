@@ -1,0 +1,31 @@
+{{#
+	@name Aether LMS Course List
+	@desc The course list page builder block: published courses, each with its summary and a link to enroll or continue.
+	      `lms_course_list` draws nothing while the blocks are off or no course matches, so neither does the block.
+	      A site overrides it at resources/views/page_builder/_uamsweb_block_lms_course_list.antlers.html.
+	@set page.page_builder.uamsweb_block_lms_course_list
+#}}
+
+{{ lms_course_list :access_mode="access_modes" :limit="limit" }}
+	{{
+		partial:page_builder/uamsweb_block
+		auto_block_id="true"
+		block_class="lms-course-list"
+		:block_aria_label="block_heading"
+	}}
+		{{ partial:page_builder/components/container_row }}
+			{{ partial:page_builder/components/block_header :heading="block_heading" :description="block_description" }}
+			<ul class="lms-course-list__courses col-12">
+				{{ courses }}
+					<li class="lms-course-list__course" data-access-mode="{{ access_mode }}">
+						<h3 class="lms-course-list__title">{{ title | strip_tags }}</h3>
+						{{ if summary }}<p class="lms-course-list__summary">{{ summary | strip_tags }}</p>{{ /if }}
+						{{ if url }}
+							<a class="lms-course-list__link" href="{{ url }}">{{ if action == 'continue' }}Continue{{ elseif action == 'enroll' }}Enroll{{ else }}View course{{ /if }}<span class="sr-only">: {{ title | strip_tags }}</span></a>
+						{{ /if }}
+					</li>
+				{{ /courses }}
+			</ul>
+		{{ /partial:page_builder/components/container_row }}
+	{{ /partial:page_builder/uamsweb_block }}
+{{ /lms_course_list }}
