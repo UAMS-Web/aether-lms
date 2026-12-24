@@ -12,9 +12,13 @@ use League\Flysystem\FilesystemException;
 use Statamic\Assets\Asset;
 use Statamic\Entries\Entry;
 use Statamic\Facades\Entry as Entries;
+use Statamic\Facades\Site;
 use Statamic\Fields\Value;
-use Statamic\Sites\Site;
+use Statamic\Sites\Site as SiteObject;
+use UAMSWeb\Aether\Lms\Enrollment\CourseAccess;
 use UAMSWeb\Aether\Lms\Records\IssuedCertificate;
+use UAMSWeb\Aether\Lms\Structure\CourseOutline;
+use UAMSWeb\Aether\Lms\Structure\Structure;
 
 /**
  * Builds an issued certificate's HTML from its template, and its PDF, which is stored after the first render.
@@ -22,8 +26,8 @@ use UAMSWeb\Aether\Lms\Records\IssuedCertificate;
  * The PDF is rendered the first time it is downloaded rather than when the
  * course is completed, so a slow or failing browser never holds up or breaks the
  * request that completed the course; every later download serves the stored
- * file. What the certificate says (name, course title, completion date) was
- * fixed when it was issued.
+ * file. What the certificate says (name, course title, completion date, and
+ * the language and timezone the date is printed in) was fixed when it was issued.
  */
 final readonly class CertificateDocument
 {
@@ -194,6 +198,11 @@ final readonly class CertificateDocument
     /**
      * The completion date as the certificate prints it: `aether-lms.certificates.date_format`, December 24, 2026 by default.
      *
+     * The date is printed in the timezone kept when the certificate was issued, so
+     * the PDF, the verification page and the learner's pages agree whatever the
+     * setting says later; a certificate issued before the zone was kept prints in
+     * the application's timezone, as it always did.
+     *
      * @param  IssuedCertificate  $certificate  The certificate.
      * @param  string  $lang  The language the month is written in.
      * @return string The date.
@@ -201,8 +210,12 @@ final readonly class CertificateDocument
     public static function date(IssuedCertificate $certificate, string $lang): string
     {
         $format = config('aether-lms.certificates.date_format');
+        $completed = $certificate->completed_at;
+        if (is_string($certificate->timezone) && in_array($certificate->timezone, \DateTimeZone::listIdentifiers(), true)) {
+            $completed = $completed->setTimezone($certificate->timezone);
+        }
 
-        return $certificate->completed_at->settings(['locale' => $lang])->translatedFormat(is_string($format) && $format !== '' ? $format : 'F j, Y');
+        return $completed->settings(['locale' => $lang])->translatedFormat(is_string($format) && $format !== '' ? $format : 'F j, Y');
     }
 
     /**
@@ -236,18 +249,68 @@ final readonly class CertificateDocument
     }
 
     /**
-     * The language a certificate is written in: its course's site's, or the application's when the course is gone.
+     * The language a certificate is written in: the one kept when it was issued.
+     *
+     * A certificate issued before the language was kept is written in its course's
+     * site language, as it always was, or the application's when the course is gone.
      *
      * @param  IssuedCertificate  $certificate  The certificate.
      * @return string The language, such as `en`.
      */
     public static function lang(IssuedCertificate $certificate): string
     {
-        $course = Entries::find($certificate->course_id);
-        $site = $course instanceof Entry ? $course->site() : null;
-        $lang = $site instanceof Site ? $site->lang() : null;
+        if (is_string($certificate->lang) && $certificate->lang !== '') {
+            return $certificate->lang;
+        }
 
-        return is_string($lang) && $lang !== '' ? $lang : str_replace('_', '-', app()->getLocale());
+        $course = Entries::find($certificate->course_id);
+
+        return self::siteLang($course instanceof Entry ? $course->site() : null) ?? self::applicationLang();
+    }
+
+    /**
+     * The language a certificate for a course is issued in now: that of the
+     * course's localization in the current site, the one the learner completed,
+     * or the origin course's when that localization is missing, not live, or its
+     * site names no language.
+     *
+     * @param  Entry  $course  The course, as written.
+     * @return string The language, such as `fr`.
+     */
+    public static function langFor(Entry $course): string
+    {
+        // Take the current site's live localization, the one the learner completed it in
+        $current = Site::current();
+        $localized = $current instanceof SiteObject ? $course->in($current->handle()) : null;
+        $localized = $localized instanceof Entry ? CourseOutline::live($localized, Structure::COURSES) : null;
+
+        $lang = $localized instanceof Entry ? self::siteLang($localized->site()) : null;
+
+        // Fall back to the origin course's site, then the application's
+        return $lang ?? self::siteLang(CourseAccess::origin($course)->site()) ?? self::applicationLang();
+    }
+
+    /**
+     * A site's language.
+     *
+     * @param  mixed  $site  The site, or anything else when there is none.
+     * @return ?string The language, or null when there is no site or it names none.
+     */
+    private static function siteLang(mixed $site): ?string
+    {
+        $lang = $site instanceof SiteObject ? $site->lang() : null;
+
+        return is_string($lang) && $lang !== '' ? $lang : null;
+    }
+
+    /**
+     * The application's language, as a language tag.
+     *
+     * @return string The language, such as `en`.
+     */
+    private static function applicationLang(): string
+    {
+        return str_replace('_', '-', app()->getLocale());
     }
 
     /**

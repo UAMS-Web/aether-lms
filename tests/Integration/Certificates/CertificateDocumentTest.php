@@ -7,6 +7,7 @@ declare(strict_types=1);
 use Illuminate\Filesystem\Filesystem;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Date;
+use Illuminate\Support\Facades\Log;
 use Statamic\Entries\Entry as StatamicEntry;
 use Statamic\Facades\Entry as Entries;
 use UAMSWeb\Aether\Lms\Certificates\CertificateDocument;
@@ -136,4 +137,69 @@ it('prints the name and course title as issued, after both are renamed', functio
         ->toContain('<title>Certificate of Completion: Interprofessional Communication</title>')
         ->toContain('<span class="lms-certificate-learner">Original Name</span>')
         ->not->toContain('Renamed');
+});
+
+/**
+ * Issue a certificate completed at 8 PM on December 24, 2026, Central time, which is 02:00 on December 25 in UTC.
+ *
+ * @return IssuedCertificate The certificate.
+ */
+function issuedOnChristmasEve(): IssuedCertificate
+{
+    certificateTemplate('template', 'course');
+    certificateLearner('learner', 'Learner');
+    Date::setTestNow('2026-12-25 02:00:00');
+    app(LearnerRecords::class)->enroll('learner', 'course');
+    app(LearnerRecords::class)->completeCourse('learner', 'course');
+    Date::setTestNow();
+
+    return IssuedCertificate::query()->sole();
+}
+
+it('prints the completion date in the configured timezone', function (string $zone, string $expected): void {
+    // Set the zone, and complete the course at 8 PM Central on December 24
+    config()->set('aether-lms.certificates.timezone', $zone);
+    $certificate = issuedOnChristmasEve();
+
+    // Expect the date in that zone, on the certificate, the verification page and the learner's tag alike
+    expect($certificate->timezone)->toBe($zone)
+        ->and(app(CertificateDocument::class)->html($certificate))->toContain('<span class="lms-certificate-date">'.$expected.'</span>')
+        ->and(CertificateDocument::date($certificate, CertificateDocument::lang($certificate)))->toBe($expected);
+    $this->get('/!/aether-lms/certificates/'.$certificate->code)->assertOk()->assertSee($expected);
+})->with([
+    'Central' => ['America/Chicago', 'December 24, 2026'],
+    'UTC' => ['UTC', 'December 25, 2026'],
+]);
+
+it('keeps the zone a certificate was issued in when the setting changes', function (): void {
+    // Issue in Central time, then move the setting to UTC
+    config()->set('aether-lms.certificates.timezone', 'America/Chicago');
+    $certificate = issuedOnChristmasEve();
+    config()->set('aether-lms.certificates.timezone', 'UTC');
+
+    // Expect the date as issued
+    expect(app(CertificateDocument::class)->html($certificate->refresh()))->toContain('December 24, 2026');
+});
+
+it("prints the application's timezone, with a warning naming the value, when the setting is not a timezone", function (): void {
+    // Name a zone PHP does not know
+    $log = Log::spy();
+    config()->set('aether-lms.certificates.timezone', 'America/Nowhere');
+    $certificate = issuedOnChristmasEve();
+
+    // Expect the application's zone kept and printed, and the bad value logged
+    expect($certificate->timezone)->toBe('UTC')
+        ->and(app(CertificateDocument::class)->html($certificate))->toContain('December 25, 2026');
+    $log->shouldHaveReceived('warning')->once()->withArgs(fn (string $message, array $context): bool => str_contains($message, 'aether-lms.certificates.timezone') && $context === ['timezone' => 'America/Nowhere']);
+});
+
+it('prints a certificate issued before the zone and language were kept as it always printed', function (): void {
+    // Issue in Central time, then clear what this change keeps, as a row written before it has neither
+    config()->set('aether-lms.certificates.timezone', 'America/Chicago');
+    $certificate = issuedOnChristmasEve();
+    IssuedCertificate::query()->whereKey($certificate->id)->update(['lang' => null, 'timezone' => null]);
+    $certificate->refresh();
+
+    // Expect the application's zone and the course's site language, as before this change
+    expect(app(CertificateDocument::class)->html($certificate))->toContain('<html lang="en">')->toContain('December 25, 2026');
 });

@@ -90,6 +90,8 @@ final class CertificateIssuer
                 'course_title' => self::title($course),
                 'completed_at' => $completedAt,
                 'issued_at' => Date::now(),
+                'lang' => CertificateDocument::langFor($course),
+                'timezone' => Certificates::timezone(),
             ]);
 
             $certificate = $this->for($enrollment->user_id, $enrollment->course_id);

@@ -28,6 +28,8 @@ The migration creates `lms_certificate_issued`, and the command creates the **Ce
 
 When a learner completes the course's last lesson, a certificate is issued once, with their name as their user record has it then (their email address when it has none), the course title and the completion date. It carries a 12-character verification code.
 
+The date is printed in the timezone `certificates.timezone` names (the application's when it names none), so a learner who completes at 8 PM Central gets that day's date even when the application runs in UTC. Month names and the document's language follow the course localization the learner completed, falling back to the origin course's. Both are kept with the certificate when it is issued: the PDF, the verification page and the learner's pages print the same date, and a later change to the setting alters new certificates only. A certificate issued before the language and zone were kept goes on printing as it did, in the application's timezone and its course's site language.
+
 Put the download link on the course page, or a lesson or topic of it, with the `lms_certificate` tag, which shows the signed-in learner their own certificate:
 
 ```antlers
@@ -46,7 +48,7 @@ Chromium writes a tagged PDF with the document's language and its title, so a sc
 
 ## Reference
 
-- [Configuration](Configuration.md#certificates): the disk, the date format, the logo container and where Browsershot finds Node and the browser.
+- [Configuration](Configuration.md#certificates): the disk, the date format, the timezone, the logo container and where Browsershot finds Node and the browser.
 - [Tags](Tags.md#lms_certificate): the `lms_certificate` tag's values.
 - [Commands, routes and events](Commands-routes-and-events.md): the routes, the `lms_certificate_issued` table and the `CertificateIssued` event.
 - [Troubleshooting](Troubleshooting.md#a-certificate-download-says-it-could-not-be-prepared): a download that answers 503.

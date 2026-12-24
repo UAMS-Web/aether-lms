@@ -25,6 +25,8 @@ use UAMSWeb\Aether\Lms\Certificates\CertificateIssuer;
  * @property string $course_title The course title when the certificate was issued.
  * @property CarbonImmutable $completed_at When the learner completed the course.
  * @property CarbonImmutable $issued_at When the certificate was issued.
+ * @property ?string $lang The language the date is printed in, kept from issue; null for a certificate issued before it was kept.
+ * @property ?string $timezone The timezone the date is printed in, kept from issue; null for a certificate issued before it was kept.
  * @property ?string $path Where the rendered PDF is stored on the certificates disk, or null before its first download.
  */
 #[Table(name: 'lms_certificate_issued')]
