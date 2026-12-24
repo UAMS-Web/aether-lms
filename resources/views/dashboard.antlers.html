@@ -1,0 +1,62 @@
+{{# What {{ lms_dashboard }} renders. A site overrides it at resources/views/vendor/aether-lms/dashboard.antlers.html. #}}
+<div class="lms-dashboard">
+    <section class="lms-dashboard__section lms-dashboard__courses" aria-labelledby="lms-dashboard-courses">
+        <h2 id="lms-dashboard-courses">My courses</h2>
+        {{ if course_count > 0 }}
+            <ul class="lms-dashboard__list">
+                {{ courses }}
+                    <li class="lms-dashboard__course{{ if is_complete }} lms-dashboard__course--complete{{ /if }}">
+                        <h3 class="lms-dashboard__course-title">{{ if course_url }}<a href="{{ course_url }}">{{ course_title | sanitize }}</a>{{ else }}{{ course_title | sanitize }}{{ /if }}</h3>
+                        <p class="lms-dashboard__progress-text">{{ completed_lessons }} of {{ total_lessons }} lessons complete</p>
+                        <progress class="lms-dashboard__progress" max="100" value="{{ percent }}" aria-label="Progress in {{ course_title | sanitize }}">{{ percent | floor }}%</progress>
+                        {{ if is_complete }}
+                            <p class="lms-dashboard__completed">Completed <time datetime="{{ completed_at format='Y-m-d' }}">{{ completed_at format="F j, Y" }}</time></p>
+                            {{ if certificate_url }}
+                                <p class="lms-dashboard__certificate"><a href="{{ certificate_url }}">Download your certificate<span class="sr-only"> for {{ course_title | sanitize }}</span></a></p>
+                            {{ /if }}
+                        {{ elseif next_lesson_url }}
+                            <p class="lms-dashboard__next"><a href="{{ next_lesson_url }}">Continue with {{ next_lesson_title | sanitize }}</a></p>
+                        {{ /if }}
+                    </li>
+                {{ /courses }}
+            </ul>
+        {{ else }}
+            <p class="lms-dashboard__empty">You are not enrolled in any courses yet.</p>
+        {{ /if }}
+    </section>
+    {{ if certificates_enabled }}
+        <section class="lms-dashboard__section lms-dashboard__certificates" aria-labelledby="lms-dashboard-certificates">
+            <h2 id="lms-dashboard-certificates">Certificates</h2>
+            {{ if certificates }}
+                <ul class="lms-dashboard__list">
+                    {{ certificates }}
+                        <li class="lms-dashboard__certificate-item">
+                            <a href="{{ download_url }}">{{ course_title | sanitize }}<span class="sr-only">, certificate</span></a>
+                            <span class="lms-dashboard__meta">Completed <time datetime="{{ completed_at format='Y-m-d' }}">{{ completed_at format="F j, Y" }}</time>. <a href="{{ verify_url }}">Verification page<span class="sr-only"> for {{ course_title | sanitize }}</span></a></span>
+                        </li>
+                    {{ /certificates }}
+                </ul>
+            {{ else }}
+                <p class="lms-dashboard__empty">You have not earned a certificate yet.</p>
+            {{ /if }}
+        </section>
+    {{ /if }}
+    {{ if quizzes_enabled }}
+        <section class="lms-dashboard__section lms-dashboard__attempts" aria-labelledby="lms-dashboard-attempts">
+            <h2 id="lms-dashboard-attempts">Recent quiz attempts</h2>
+            {{ if attempts }}
+                <ul class="lms-dashboard__list">
+                    {{ attempts }}
+                        <li class="lms-dashboard__attempt">
+                            {{ if quiz_url }}<a href="{{ quiz_url }}">{{ quiz_title | sanitize }}</a>{{ else }}{{ quiz_title | sanitize }}{{ /if }}:
+                            {{ if pending_review }}waiting for review{{ elseif passed }}passed{{ else }}not passed{{ /if }}, {{ percentage }}%,
+                            <time datetime="{{ submitted_at format='Y-m-d' }}">{{ submitted_at format="F j, Y" }}</time>
+                        </li>
+                    {{ /attempts }}
+                </ul>
+            {{ else }}
+                <p class="lms-dashboard__empty">You have not taken a quiz yet.</p>
+            {{ /if }}
+        </section>
+    {{ /if }}
+</div>

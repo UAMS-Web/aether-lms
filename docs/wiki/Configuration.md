@@ -16,7 +16,7 @@ Each switch is on by default, and a switch missing from a published copy counts 
 | `features.progress` | `AETHER_LMS_PROGRESS` | `lms_complete` and `lms_progress` render nothing, the completion route answers 404, and no lesson is locked. |
 | `features.groups` | `AETHER_LMS_GROUPS` | A course's **User groups** field is ignored, and `aether-lms:enroll-groups` refuses to run. |
 | `features.certificates` | `AETHER_LMS_CERTIFICATES` | The certificate blueprint is not served, `aether-lms:install-collections` skips `lms_certificates`, completing a course issues no certificate, and the verification and download routes answer 404. Certificates already issued stay in their table. |
-| `features.dashboard` | `AETHER_LMS_DASHBOARD` | Nothing yet: the learner dashboard is planned. |
+| `features.dashboard` | `AETHER_LMS_DASHBOARD` | `lms_dashboard` renders nothing. |
 | `features.reporting` | `AETHER_LMS_REPORTING` | Nothing yet: reporting is planned. |
 | `features.blocks` | `AETHER_LMS_BLOCKS` | The Course List and Course Progress blocks leave the page builder picker, and a page that stored one renders nothing in its place. To take one block out of the picker alone, list its handle in the page builder's `blocks.disabled` config; a page that already holds it keeps drawing it. |
 
