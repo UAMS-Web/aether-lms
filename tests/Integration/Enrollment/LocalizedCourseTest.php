@@ -1,0 +1,84 @@
+<?php
+
+declare(strict_types=1);
+
+use Illuminate\Filesystem\Filesystem;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Statamic\Entries\Collection as StatamicCollection;
+use Statamic\Entries\Entry;
+use Statamic\Facades\Collection;
+use Statamic\Facades\Site;
+use UAMSWeb\Aether\Lms\Enrollment\CourseAccess;
+use UAMSWeb\Aether\Lms\Records\LearnerRecords;
+use UAMSWeb\Aether\Lms\Structure\Structure;
+
+uses(RefreshDatabase::class);
+
+beforeEach(function (): void {
+    // Serve two sites, which Statamic serves only in Pro, and give the three collections both, routed in each
+    config(['statamic.system.multisite' => true, 'statamic.editions.pro' => true]);
+    Site::setSites([
+        'en' => ['name' => 'English', 'url' => '/', 'locale' => 'en_US'],
+        'fr' => ['name' => 'French', 'url' => '/fr/', 'locale' => 'fr_FR'],
+    ]);
+    $this->directory = enrollmentContent();
+    foreach (array_keys(Structure::COLLECTIONS) as $handle) {
+        $collection = mustBe(StatamicCollection::class, Collection::findByHandle($handle), $handle);
+        $collection->sites(['en', 'fr']);
+        $collection->routes("/{$handle}/{slug}");
+        $collection->save();
+    }
+
+    // Save a free course in English and localize the course, its lesson and its topic into French
+    enrollmentCourse('free', 'free');
+    foreach (['free', 'free-lesson', 'free-topic'] as $id) {
+        $origin = mustBe(Entry::class, Statamic\Facades\Entry::find($id), $id);
+        $localization = mustBe(Entry::class, $origin->makeLocalization('fr'), "{$id} in French");
+        $localization->id("{$id}-fr");
+        $localization->slug($id);
+        $localization->published(true);
+        $localization->save();
+    }
+});
+
+afterEach(function (): void {
+    (new Filesystem)->deleteDirectory(mustBeString($this->directory, 'the content directory'));
+});
+
+it("reads a localized course's access mode from the course it localizes", function (): void {
+    // Expect the French course free, as the English one is
+    $french = mustBe(Entry::class, Statamic\Facades\Entry::find('free-fr'), 'free-fr');
+    expect(app(CourseAccess::class)->mode($french))->toBe('free');
+});
+
+it('resolves a localized lesson and topic to the course itself, not its localization', function (): void {
+    // Expect both French pages to answer to the English course
+    $access = app(CourseAccess::class);
+    foreach (['free-lesson-fr', 'free-topic-fr'] as $id) {
+        $entry = mustBe(Entry::class, Statamic\Facades\Entry::find($id), $id);
+        expect(outlineId($access->courseFor($entry)))->toBe('free');
+    }
+});
+
+it('resolves a lesson that names a localized course to the course itself', function (): void {
+    // Save a lesson whose course is the French course
+    $lesson = outlineEntry(Structure::LESSONS, 'french-only', ['course' => 'free-fr']);
+
+    // Expect the English course, whose id the enrollments carry
+    expect(outlineId(app(CourseAccess::class)->courseFor($lesson)))->toBe('free');
+});
+
+it('refuses a localized lesson to a visitor, and shows it to a user enrolled from the localized course page', function (): void {
+    // Expect the French lesson and topic refused to a visitor
+    $this->get('/fr/lms_lessons/free-lesson')->assertForbidden();
+    $this->get('/fr/lms_topics/free-topic')->assertForbidden();
+
+    // Enroll from the French course
+    $this->actingAs(enrollmentUser('learner'));
+    $this->post('/!/aether-lms/enroll/free-fr')->assertRedirect();
+
+    // Expect the enrollment recorded once, against the course itself, and both French pages shown
+    expect(app(LearnerRecords::class)->enrollments('learner')->pluck('course_id')->all())->toBe(['free']);
+    $this->get('/fr/lms_lessons/free-lesson')->assertOk();
+    $this->get('/fr/lms_topics/free-topic')->assertOk();
+});

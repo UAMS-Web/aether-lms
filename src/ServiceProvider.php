@@ -4,10 +4,21 @@ declare(strict_types=1);
 
 namespace UAMSWeb\Aether\Lms;
 
+use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Console\Command;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\RateLimiter;
+use Statamic\Events\EntrySaved;
+use Statamic\Facades\User;
 use Statamic\Providers\AddonServiceProvider;
+use Statamic\Tags\Tags;
 use UAMSWeb\Aether\Lms\Console\InstallCollections;
+use UAMSWeb\Aether\Lms\Enrollment\CourseAccess;
+use UAMSWeb\Aether\Lms\Enrollment\EnrollController;
+use UAMSWeb\Aether\Lms\Enrollment\EnrollmentGuard;
+use UAMSWeb\Aether\Lms\Enrollment\ForgetCachedCourseContent;
 use UAMSWeb\Aether\Lms\Structure\Structure;
+use UAMSWeb\Aether\Lms\Tags\LmsEnroll;
 
 /**
  * Service provider for the add-on.
@@ -50,6 +61,46 @@ class ServiceProvider extends AddonServiceProvider
     ];
 
     /**
+     * The Antlers tags.
+     *
+     * @var list<class-string<Tags>>
+     */
+    protected $tags = [
+        LmsEnroll::class,
+    ];
+
+    /**
+     * The routes, served under Statamic's action prefix.
+     *
+     * @var array<string, string>
+     */
+    protected $routes = [
+        'actions' => __DIR__.'/../routes/actions.php',
+    ];
+
+    /**
+     * The event listeners.
+     *
+     * @var array<class-string, list<class-string>>
+     */
+    protected $listen = [
+        EntrySaved::class => [
+            ForgetCachedCourseContent::class,
+        ],
+    ];
+
+    /**
+     * The middleware added to Statamic's groups: the guard on lesson and topic pages.
+     *
+     * @var array<string, list<class-string>>
+     */
+    protected $middlewareGroups = [
+        'statamic.web' => [
+            EnrollmentGuard::class,
+        ],
+    ];
+
+    /**
      * Boot the add-on once Statamic has booted.
      */
     public function bootAddon(): void
@@ -60,5 +111,14 @@ class ServiceProvider extends AddonServiceProvider
         // Offer the learner record tables to the host's `php artisan migrate`, whatever the feature switches say,
         // so turning a feature off never leaves its data without a schema
         $this->loadMigrationsFrom(__DIR__.'/../database/migrations');
+
+        // Limit enroll requests per signed-in user, or per address for a visitor
+        RateLimiter::for(EnrollController::RATE_LIMITER, function (Request $request): Limit {
+            $attempts = config('aether-lms.enrollment.attempts_per_minute');
+            $user = User::current();
+
+            return Limit::perMinute(is_int($attempts) && $attempts > 0 ? $attempts : 10)
+                ->by($user !== null ? 'user:'.CourseAccess::userId($user) : 'ip:'.$request->ip());
+        });
     }
 }

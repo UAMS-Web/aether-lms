@@ -18,7 +18,9 @@
         // A repository name, cited as the source of the decision the comment describes.
         { "filename": "rector.php", "words": ["uamswp"] },
         // Laravel's PostgreSQL driver name and PostgreSQL's readiness command, in the database CI jobs.
-        { "filename": ".github/workflows/ci.yml", "words": ["isready", "pgsql"] }
+        { "filename": ".github/workflows/ci.yml", "words": ["isready", "pgsql"] },
+        // Framework names in the tests: Laravel's `assertDontSee` assertion and `Encrypter` contract, and Statamic's `StaticCaching\Cachers` namespace.
+        { "filename": "tests/**/*.php", "words": ["Cachers", "Dont", "Encrypter"] }
     ],
     // scripts/spell.mjs reads files with --dot so .github/ and .githooks/ are checked, which also makes
     // every other dot-path reachable. Each exclusion below is deliberate.
@@ -43,5 +45,6 @@
         "composer.lock",
         "project-words.txt"
     ],
-    "ignoreRegExpList": []
+    // A percent-escape in a URL, so `%2Fcourses` reads as `courses` and not as the word `Fcourses`.
+    "ignoreRegExpList": ["/%[0-9A-Fa-f]{2}/g"]
 }

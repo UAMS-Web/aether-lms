@@ -117,7 +117,7 @@ final class CourseOutline
      * @param  string  $collection  The collection it must be in.
      * @return ?Entry The entry, or null when it is missing, not live or in another collection.
      */
-    private static function live(mixed $entry, string $collection): ?Entry
+    public static function live(mixed $entry, string $collection): ?Entry
     {
         return $entry instanceof Entry && $entry->collectionHandle() === $collection && $entry->status() === 'published' ? $entry : null;
     }
@@ -130,7 +130,7 @@ final class CourseOutline
      * @param  mixed  $value  The stored field value.
      * @return list<string> The ids, with anything that is not a non-empty string dropped.
      */
-    private static function ids(mixed $value): array
+    public static function ids(mixed $value): array
     {
         $values = is_array($value) ? array_values($value) : [$value];
 
