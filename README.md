@@ -24,7 +24,7 @@ php artisan vendor:publish --tag=aether-lms-config
 
 ## License
 
-Not yet chosen: the license waits on the general decision from UAMS legal in [`UAMS-Web/uams-statamic#261`](https://github.com/UAMS-Web/uams-statamic/issues/261).
+MIT. See [`LICENSE`](LICENSE).
 
 ## Development
 
