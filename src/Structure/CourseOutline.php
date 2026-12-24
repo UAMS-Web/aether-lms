@@ -19,7 +19,8 @@ use Statamic\Facades\Entry as Entries;
  * On a multi-site install the order is shared: it is the origin course's list,
  * found by the origin lesson's id, and each entry returned is its localization
  * in the site of the entry asked about, or the origin entry where that site has
- * none. A lesson listed twice is refused when the course is saved
+ * none. A localization that exists but is not live is skipped, not replaced by
+ * its origin. A lesson listed twice is refused when the course is saved
  * ({@see DistinctLessons}); in a list that holds one anyway, only its first
  * place counts, so the steps never loop.
  */
@@ -50,7 +51,7 @@ final class CourseOutline
     /**
      * The nearest live lesson of the same course before this one in its course's order.
      *
-     * @param  Entry  $lesson  A lesson entry.
+     * @param  Entry  $lesson  A lesson entry, or a localization of one.
      * @return ?Entry The previous lesson, or null at the start or when the lesson is not in its course.
      */
     public function previousLesson(Entry $lesson): ?Entry
@@ -61,7 +62,7 @@ final class CourseOutline
     /**
      * The nearest live lesson of the same course after this one in its course's order.
      *
-     * @param  Entry  $lesson  A lesson entry.
+     * @param  Entry  $lesson  A lesson entry, or a localization of one.
      * @return ?Entry The next lesson, or null at the end or when the lesson is not in its course.
      */
     public function nextLesson(Entry $lesson): ?Entry
@@ -87,9 +88,8 @@ final class CourseOutline
         }
 
         // Walk away from it until a live lesson of the same course turns up, in the lesson's site
-        $site = self::site($lesson);
         for ($index = $position + $step; $index >= 0 && $index < count($ids); $index += $step) {
-            $candidate = self::live(self::inSite(Entries::find($ids[$index]), $site), Structure::LESSONS);
+            $candidate = self::live(self::inSite(Entries::find($ids[$index]), $lesson), Structure::LESSONS);
             $candidateCourse = $candidate instanceof Entry ? $this->courseOf($candidate) : null;
             if ($candidateCourse instanceof Entry && self::origin($candidateCourse)->id() === self::origin($course)->id()) {
                 return $candidate;
@@ -116,7 +116,7 @@ final class CourseOutline
         }
 
         // Return the entry in the holder's site only when it exists, is live and is in the expected collection
-        return self::live(self::inSite(Entries::find($id), self::site($entry)), $collection);
+        return self::live(self::inSite(Entries::find($id), $entry), $collection);
     }
 
     /**
@@ -133,34 +133,21 @@ final class CourseOutline
     }
 
     /**
-     * The handle of the site an entry is in.
-     *
-     * @param  Entry  $entry  An entry.
-     * @return ?string The site handle, or null when the entry names none.
-     */
-    private static function site(Entry $entry): ?string
-    {
-        $site = $entry->locale();
-
-        return is_string($site) && $site !== '' ? $site : null;
-    }
-
-    /**
-     * An entry's localization in a site, or its origin where the site has none.
+     * An entry's localization in another entry's site, or its origin where that site has none.
      *
      * @param  mixed  $entry  The entry a lookup returned.
-     * @param  ?string  $site  The site handle, or null to keep the entry as found.
+     * @param  Entry  $holder  The entry whose site to look in.
      * @return mixed The localization, the origin entry, or the lookup's result unchanged when it is not an entry.
      */
-    private static function inSite(mixed $entry, ?string $site): mixed
+    private static function inSite(mixed $entry, Entry $holder): mixed
     {
-        if (! $entry instanceof Entry || $site === null) {
+        if (! $entry instanceof Entry) {
             return $entry;
         }
 
         $origin = self::origin($entry);
 
-        return $origin->in($site) ?? $origin;
+        return $origin->in($holder->locale()) ?? $origin;
     }
 
     /**

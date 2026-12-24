@@ -129,3 +129,17 @@ it('gives a localized topic its lesson in its own site', function (): void {
     // Expect the French lesson
     expect(outlineId($this->outline->lessonOf($topic)))->toBe('two-fr');
 });
+
+it('gives a lesson no course or neighbors when its site holds an unpublished localization of the course', function (): void {
+    // Localize every lesson, and the course as a draft
+    localizeInFrench('course', published: false);
+    foreach (['one', 'two', 'three'] as $id) {
+        localizeInFrench($id);
+    }
+    $two = mustBe(Entry::class, Entries::find('two-fr'), 'two-fr');
+
+    // Expect no course and no neighbors, rather than the English course's
+    expect($this->outline->courseOf($two))->toBeNull()
+        ->and($this->outline->previousLesson($two))->toBeNull()
+        ->and($this->outline->nextLesson($two))->toBeNull();
+});

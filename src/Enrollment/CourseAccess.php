@@ -6,6 +6,7 @@ namespace UAMSWeb\Aether\Lms\Enrollment;
 
 use Statamic\Contracts\Auth\User;
 use Statamic\Entries\Entry;
+use Statamic\Facades\Entry as Entries;
 use Statamic\Structures\Page;
 use UAMSWeb\Aether\Lms\Records\Enrollment;
 use UAMSWeb\Aether\Lms\Records\LearnerRecords;
@@ -36,11 +37,9 @@ final readonly class CourseAccess
     public const string STAFF_PERMISSION = 'view '.Structure::COURSES.' entries';
 
     /**
-     * @param  CourseOutline  $outline  Resolves a lesson's or topic's course.
      * @param  LearnerRecords  $records  Reads a learner's enrollments.
      */
     public function __construct(
-        private CourseOutline $outline,
         private LearnerRecords $records,
     ) {}
 
@@ -67,23 +66,38 @@ final readonly class CourseAccess
      *
      * A localization is resolved through the entry it localizes, whose references
      * it inherits, and the course returned is the course itself rather than one of
-     * its localizations, so access is decided and recorded once per course.
+     * its localizations, so access is decided and recorded once per course. The
+     * lesson and course must each be live as written, whatever any localization says.
      *
      * @param  Entry  $entry  A lesson or topic entry, or a localization of one.
      * @return ?Entry The course, or null when the entry is neither, or its lesson or course is missing or not live.
      */
     public function courseFor(Entry $entry): ?Entry
     {
-        // Resolve a topic through its lesson
+        // Resolve a topic through its lesson, judging each entry where it was written rather than in any one site
         $entry = self::origin($entry);
         $lesson = match ($entry->collectionHandle()) {
             Structure::LESSONS => $entry,
-            Structure::TOPICS => $this->outline->lessonOf($entry),
+            Structure::TOPICS => self::liveOrigin($entry->value('lesson'), Structure::LESSONS),
             default => null,
         };
-        $course = $lesson instanceof Entry ? $this->outline->courseOf(self::origin($lesson)) : null;
 
-        return $course instanceof Entry ? self::origin($course) : null;
+        return $lesson instanceof Entry ? self::liveOrigin($lesson->value('course'), Structure::COURSES) : null;
+    }
+
+    /**
+     * The entry a reference names, as written, when it is live.
+     *
+     * @param  mixed  $value  The stored reference: an id or a list of ids, of which the first counts.
+     * @param  string  $collection  The collection the entry must be in.
+     * @return ?Entry The entry at the root of its localizations, or null when it is missing, not live or in another collection.
+     */
+    private static function liveOrigin(mixed $value, string $collection): ?Entry
+    {
+        $id = CourseOutline::ids($value)[0] ?? null;
+        $found = $id === null ? null : Entries::find($id);
+
+        return CourseOutline::live($found instanceof Entry ? self::origin($found) : null, $collection);
     }
 
     /**
