@@ -17,7 +17,7 @@
 		{{ partial:page_builder/components/container_row }}
 			{{ partial:page_builder/components/block_header :heading="block_heading" }}
 			<div class="lms-course-progress__body col-12">
-				<p class="lms-course-progress__summary">{{ if course_url }}<a href="{{ course_url | sanitize }}">{{ course_title | strip_tags }}</a>{{ else }}{{ course_title | strip_tags }}{{ /if }}: {{ completed }} of {{ total }} lessons complete</p>
+				<p class="lms-course-progress__summary">{{ if course_url }}<a href="{{ course_url }}">{{ course_title | strip_tags }}</a>{{ else }}{{ course_title | strip_tags }}{{ /if }}: {{ completed }} of {{ total }} lessons complete</p>
 				<progress class="lms-course-progress__bar" max="100" value="{{ percent }}">{{ percent | floor }}%</progress>
 			</div>
 		{{ /partial:page_builder/components/container_row }}
