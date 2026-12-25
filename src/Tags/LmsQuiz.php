@@ -146,6 +146,6 @@ final class LmsQuiz extends Tags
     {
         $raw = 'aether-lms-quiz-'.QuizTaking::id($quiz).'-'.$handle.'-field';
 
-        return (string) preg_replace('/[^A-Za-z0-9]+/', '-', $raw);
+        return $raw;
     }
 }

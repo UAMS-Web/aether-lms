@@ -1,0 +1,1 @@
+LmsQuiz::fieldId() keeps characters other than letters and digits (returns the raw id).
