@@ -348,10 +348,12 @@ it('takes the course a progress block names as an entry, a query of one, or an i
 ]);
 
 it('links a course only to a web address, escaped, in both blocks', function (string $redirect, ?string $href): void {
-    // Give the free course a redirect, as a host's blueprint field could
+    // Give the free course a redirect, as a host's blueprint field could, and sign in an enrolled learner, for whom the progress block draws
     $free = enrollmentCourse('free', 'free');
     $free->set('redirect', $redirect);
     $free->save();
+    (new LearnerRecords)->enroll('learner', 'free');
+    $this->actingAs(enrollmentUser('learner'));
 
     $list = renderBlock(CourseBlocks::COURSE_LIST, ['block_heading' => 'Courses', 'access_modes' => ['free'], 'limit' => null]);
     $progress = renderBlock(CourseBlocks::COURSE_PROGRESS, ['block_heading' => 'Progress', 'course' => $free]);
