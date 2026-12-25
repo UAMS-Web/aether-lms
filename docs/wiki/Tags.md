@@ -61,7 +61,7 @@ The courses the **Course List** block shows. A pair, drawn once, giving `courses
 
 ```antlers
 {{ lms_course_list access_mode="free|closed" limit="6" }}
-    {{ courses }}<a href="{{ url }}">{{ title }}</a> {{ action }}{{ /courses }}
+    {{ courses }}{{ if url }}<a href="{{ url | sanitize }}">{{ title | sanitize }}</a>{{ else }}{{ title | sanitize }}{{ /if }} {{ action }}{{ /courses }}
 {{ /lms_course_list }}
 ```
 
@@ -70,7 +70,7 @@ The courses the **Course List** block shows. A pair, drawn once, giving `courses
 | `access_mode` | One mode, several separated by `\|`, or a list, such as a checkboxes field gives. Unknown modes are ignored; none lists every mode. |
 | `limit` | The most courses to list. |
 
-Each course gives `id`, `title`, `url`, `summary`, `access_mode`, `enrolled`, and `action`: `continue` for a `free` or `closed` course the user is enrolled in, `enroll` for a `free` course they are not while enrollment is on, and `view` otherwise. An `open` course takes no enrollment, so it always gives `enrolled` false and `view`. A course published in this site but a draft where it was written is left out. It draws nothing while the `blocks` or `structure` switch is off, or when no course matches.
+Each course gives `id`, `title`, `url`, `summary`, `access_mode`, `enrolled`, and `action`: `continue` for a `free` or `closed` course the user is enrolled in, `enroll` for a `free` course they are not while enrollment is on, and `view` otherwise. An `open` course takes no enrollment, so it always gives `enrolled` false and `view`. A course published in this site but a draft where it was written is left out. Since v0.3.0, `url` is empty for a course whose address is not relative, `http` or `https`, so the markup above prints the title alone; print every title and address through `sanitize`, since Antlers does not escape on its own. It draws nothing while the `blocks` or `structure` switch is off, or when no course matches.
 
 ## lms_course_progress
 
@@ -88,7 +88,7 @@ The signed-in learner's certificate for a course. Alone it renders the download 
 
 ```antlers
 {{ lms_certificate }}
-    {{ if issued }}<a href="{{ download_url }}">Download your certificate</a> (code {{ code }}){{ /if }}
+    {{ if issued }}<a href="{{ download_url | sanitize }}">Download your certificate</a> (code {{ code | sanitize }}){{ /if }}
 {{ /lms_certificate }}
 ```
 
@@ -126,8 +126,8 @@ The signed-in learner's dashboard: the courses they are enrolled in with their p
 {{ lms_dashboard }}
 {{ lms_dashboard attempts="10" }}
     {{ courses }}
-        <a href="{{ course_url }}">{{ course_title | sanitize }}</a>: {{ percent }}%
-        {{ if is_complete }}completed {{ completed_at format="F j, Y" }}{{ elseif next_lesson_url }}<a href="{{ next_lesson_url }}">Continue</a>{{ /if }}
+        {{ if course_url }}<a href="{{ course_url | sanitize }}">{{ course_title | sanitize }}</a>{{ else }}{{ course_title | sanitize }}{{ /if }}: {{ percent }}%
+        {{ if is_complete }}completed {{ completed_at format="F j, Y" }}{{ elseif next_lesson_url }}<a href="{{ next_lesson_url | sanitize }}">Continue</a>{{ /if }}
     {{ /courses }}
 {{ /lms_dashboard }}
 ```
@@ -136,4 +136,4 @@ The signed-in learner's dashboard: the courses they are enrolled in with their p
 - `certificates`: every certificate issued to the learner, newest first, with `code`, `course_title` (as the certificate was issued), `completed_at`, `completed_on` (the completion date as the certificate prints it, in the timezone and language it was issued in), `completed_date` (that date as `Y-m-d`, for a `<time datetime>`), `issued_at`, `download_url` and `verify_url`. Empty, and `certificates_enabled` false, while the `certificates` switch is off.
 - `attempts`: the learner's latest attempts at quizzes that still exist, newest first, up to `attempts` (5 by default), with `quiz_title`, `quiz_url` and `quiz_page_title` (the lesson, topic or course the quiz is taken on), `percentage`, `passed`, `pending_review` and `submitted_at`. Empty, and `quizzes_enabled` false, while the `quizzes` switch is off or `attempts` is `0`.
 
-Dates are given as dates, for the view to format with `format`. The add-on's view prints each section under a second-level heading, so place the tag below the page's own `h1`, and shows a short sentence for a section with nothing in it. Like `lms_course_progress`, the tag completes an enrollment whose lessons are all done, and like `lms_certificate` it issues a completed course's missing certificate. It draws nothing for a visitor, or while the `dashboard` or `structure` switch is off. Do not wrap it in `{{ cache }}`, which would store one learner's dashboard for everyone. With `progress` off, it completes nothing and its counts read only the completions already recorded.
+Since v0.3.0, `course_url` and `next_lesson_url` are empty for an entry whose address is not relative, `http` or `https`, so guard a link on them as above, and print them through `sanitize`. Dates are given as dates, for the view to format with `format`. The add-on's view prints each section under a second-level heading, so place the tag below the page's own `h1`, and shows a short sentence for a section with nothing in it. Like `lms_course_progress`, the tag completes an enrollment whose lessons are all done, and like `lms_certificate` it issues a completed course's missing certificate. It draws nothing for a visitor, or while the `dashboard` or `structure` switch is off. Do not wrap it in `{{ cache }}`, which would store one learner's dashboard for everyone. With `progress` off, it completes nothing and its counts read only the completions already recorded.
