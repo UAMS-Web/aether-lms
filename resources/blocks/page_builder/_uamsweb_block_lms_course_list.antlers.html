@@ -21,7 +21,7 @@
 						<h3 class="lms-course-list__title">{{ title | strip_tags }}</h3>
 						{{ if summary }}<p class="lms-course-list__summary">{{ summary | strip_tags }}</p>{{ /if }}
 						{{ if url }}
-							<a class="lms-course-list__link" href="{{ url | sanitize }}">{{ if action == 'continue' }}Continue{{ elseif action == 'enroll' }}Enroll{{ else }}View course{{ /if }}<span class="sr-only">: {{ title | strip_tags }}</span></a>
+							<a class="lms-course-list__link" href="{{ url }}">{{ if action == 'continue' }}Continue{{ elseif action == 'enroll' }}Enroll{{ else }}View course{{ /if }}<span class="sr-only">: {{ title | strip_tags }}</span></a>
 						{{ /if }}
 					</li>
 				{{ /courses }}
