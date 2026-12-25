@@ -7,10 +7,12 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
 use Statamic\Auth\File\User;
+use Statamic\Auth\Permission as RegisteredPermission;
 use Statamic\Auth\PermissionCache;
 use Statamic\Entries\Collection as StatamicCollection;
 use Statamic\Entries\Entry;
 use Statamic\Facades\Collection;
+use Statamic\Facades\Permission;
 use UAMSWeb\Aether\Lms\Quizzes\Quizzes;
 use UAMSWeb\Aether\Lms\Records\Completion;
 use UAMSWeb\Aether\Lms\Records\LearnerRecords;
@@ -90,6 +92,15 @@ it('refuses every page and action to a Control Panel user without the permission
     $this->actingAs(reportsUser('reporter', ['access cp', Reports::PERMISSION]));
     $this->get(reportsUrl(ReportsController::INDEX, ['course' => 'first']))->assertOk()->assertSee('LMS reports');
     $this->get(reportsUrl(ReportsController::REVIEWS))->assertOk()->assertSee('essay: learner');
+});
+
+it('registers the reports permission, labelled, for roles to grant', function (): void {
+    // Run the permission extensions, as the Control Panel does before reading them
+    Permission::boot();
+    $permission = mustBe(RegisteredPermission::class, Permission::get(Reports::PERMISSION), 'the reports permission');
+
+    // Expect it registered, with its label
+    expect($permission->label())->toBe('View LMS reports');
 });
 
 it('answers 404 while the reporting switch is off', function (): void {
