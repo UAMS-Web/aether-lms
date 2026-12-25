@@ -57,7 +57,7 @@ it('creates the three tables with their columns', function (): void {
     // Expect each table, as the migrations ran it for this test
     expect(recordColumns('lms_enrollments'))->toBe(['by_group', 'completed_at', 'course_id', 'enrolled_at', 'id', 'user_id'])
         ->and(recordColumns('lms_progress'))->toBe(['completed_at', 'entry_id', 'id', 'user_id'])
-        ->and(recordColumns('lms_quiz_attempts'))->toBe(['answers', 'id', 'passed', 'pending_review', 'percentage', 'quiz_id', 'score', 'submitted_at', 'user_id']);
+        ->and(recordColumns('lms_quiz_attempts'))->toBe(['answers', 'id', 'passed', 'pending_review', 'percentage', 'quiz_id', 'reviewed_at', 'reviewed_by', 'score', 'submitted_at', 'user_id']);
 });
 
 it('makes an enrollment unique per learner and course, and a completion unique per learner and entry', function (): void {
