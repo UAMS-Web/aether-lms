@@ -11,6 +11,7 @@
 - [Opening lessons in order](Opening-lessons-in-order.md)
 - [Adding course blocks to a page](Adding-course-blocks-to-a-page.md)
 - [Issuing certificates](Issuing-certificates.md)
+- [Reviewing learners and quiz results](Reviewing-learners-and-quiz-results.md)
 
 **Troubleshooting**
 

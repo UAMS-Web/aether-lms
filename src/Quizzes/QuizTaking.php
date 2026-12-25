@@ -30,8 +30,8 @@ use UAMSWeb\Aether\Lms\Structure\Structure;
  *
  * An attempt at a quiz with a free-text question is recorded as pending review
  * and not passed, whatever its choice questions scored, so it neither counts as
- * a pass nor announces {@see QuizPassed}; the review
- * that settles it is reporting's (#15).
+ * a pass nor announces {@see QuizPassed} until a person marks it in the
+ * Control Panel's reports ({@see LearnerRecords::markAttempt()}).
  */
 final readonly class QuizTaking
 {

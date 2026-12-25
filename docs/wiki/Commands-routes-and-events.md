@@ -26,13 +26,22 @@ The certificate routes are read with `GET`, so they carry no CSRF token; both sh
 | `GET /!/aether-lms/certificates/{code}` | Anyone | Says whether the code is valid, with the course and the completion date and nothing about the learner. An unknown code answers 404. |
 | `GET /!/aether-lms/certificates/{code}/download` | The certificate's learner, and staff | Sends the PDF, rendering and storing it on the first download. Anyone else gets 403; a render that fails answers 503. |
 
+The Control Panel's reports are served under its prefix (`/cp` by default) to a super user or a user with the **View LMS reports** permission; anyone else gets 403, and while `features.reporting` or `features.structure` is off they answer 404. See [Reviewing learners and quiz results](Reviewing-learners-and-quiz-results.md).
+
+| Route | Does |
+| --- | --- |
+| `GET /cp/aether-lms/reports?course={id}` | Shows a course's learners, 50 to a page. |
+| `GET /cp/aether-lms/reports/export?course={id}` | Streams the course's report as CSV. |
+| `GET /cp/aether-lms/reports/reviews` | Lists the quiz attempts pending review. |
+| `POST /cp/aether-lms/reports/reviews/{attempt}` | Records a mark from 0 to 100 on an attempt pending review. |
+
 ## Tables
 
 | Table | Holds |
 | --- | --- |
 | `lms_enrollments` | One row per learner and course: when they enrolled, when they completed it, and whether the row was written through a user group. |
 | `lms_progress` | One row per learner and completed lesson or topic. |
-| `lms_quiz_attempts` | Each quiz attempt: score, percentage, passed, pending review, and the answers submitted. |
+| `lms_quiz_attempts` | Each quiz attempt: score, percentage, passed, pending review, the answers submitted, and, for an attempt a person marked, when and by whom. |
 | `lms_certificate_issued` | One row per learner and course whose completion issued a certificate: the name, course title and completion date as issued, the template, the verification code, and where the PDF is stored once rendered. Created only by `UAMSWeb\Aether\Lms\Certificates\CertificateIssuer`. |
 
 A learner and an entry are stored by their Statamic ids. Every read and write goes through `UAMSWeb\Aether\Lms\Records\LearnerRecords`.

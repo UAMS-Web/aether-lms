@@ -13,6 +13,7 @@ This wiki holds the walkthrough, the task guides, troubleshooting and the refere
 - [Opening lessons in order](Opening-lessons-in-order.md): lock each lesson until the ones before it are complete, and complete a lesson by passing its quiz.
 - [Adding course blocks to a page](Adding-course-blocks-to-a-page.md): place a course list or a learner's progress with the page builder.
 - [Issuing certificates](Issuing-certificates.md): give a course a certificate template, and let learners download and anyone verify the PDF.
+- [Reviewing learners and quiz results](Reviewing-learners-and-quiz-results.md): read and export a course's learners in the Control Panel, and mark quiz answers that wait for a person.
 
 ## Troubleshooting
 
