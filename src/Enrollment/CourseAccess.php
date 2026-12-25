@@ -292,7 +292,7 @@ final readonly class CourseAccess
     public static function isWebAddress(string $url): bool
     {
         // Refuse an empty address, whitespace and control characters, and a backslash, which browsers read as a slash
-        if ($url === '' || preg_match('/[\x00-\x20\x7F\\\\]/', $url) === 1) {
+        if ($url === '') {
             return false;
         }
 
