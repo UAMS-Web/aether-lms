@@ -7,6 +7,8 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\View;
 use Illuminate\View\FileViewFinder;
 use Statamic\Facades\Antlers;
+use Statamic\Facades\Blink;
+use Statamic\Facades\Collection;
 use Statamic\Facades\Entry;
 use Statamic\Facades\Fieldset;
 use Statamic\Fields\Field;
@@ -16,6 +18,7 @@ use Statamic\Query\Builder as QueryBuilder;
 use UAMSWeb\Aether\Lms\Blocks\CourseBlocks;
 use UAMSWeb\Aether\Lms\Enrollment\EnrollmentGuard;
 use UAMSWeb\Aether\Lms\Records\LearnerRecords;
+use UAMSWeb\Aether\Lms\Structure\Structure;
 use UAMSWeb\Aether\PageBuilder\BlockRegistry;
 
 /**
@@ -92,7 +95,8 @@ function pickerHandles(): array
 }
 
 it('offers both blocks in the page builder picker, each with its fieldset', function (): void {
-    // Read the picker of the page builder field, as the add-on's provider left it at boot
+    // Fill a registry as the provider would on a site whose course collection exists, and read the picker
+    freshBlockRegistry();
     $handles = pickerHandles();
 
     // Expect both blocks, and fieldsets that define the fields their views read
@@ -112,6 +116,21 @@ it('leaves both blocks out of the picker while the blocks or structure feature i
     expect(pickerHandles())->not->toContain(CourseBlocks::COURSE_LIST)
         ->and(pickerHandles())->not->toContain(CourseBlocks::COURSE_PROGRESS);
 })->with(['blocks', 'structure']);
+
+it('leaves both blocks out of the picker until the course collection exists, so a page builder form still opens', function (): void {
+    // Remove the course collection, as on a site that has not run `aether-lms:install-collections`, and fill a registry as the provider would
+    mustExist(Collection::findByHandle(Structure::COURSES), 'the course collection')->delete();
+
+    // Forget the collection handles this request has read, as a new request on such a site starts without them
+    Blink::forget('collection-handles');
+    freshBlockRegistry();
+    $fieldtype = mustBe(Fieldtype::class, new Field('page_builder', ['type' => 'aether_page_builder'])->fieldtype(), 'the page builder fieldtype');
+
+    // Expect neither block in the picker, and the new-entry form's preload to succeed
+    expect(pickerHandles())->not->toContain(CourseBlocks::COURSE_LIST)
+        ->and(pickerHandles())->not->toContain(CourseBlocks::COURSE_PROGRESS)
+        ->and($fieldtype->preload())->toBeArray();
+});
 
 it('keeps a page that stored the blocks working after the blocks switch goes off', function (): void {
     // Turn the blocks off, and read a stored page builder value holding both blocks
