@@ -1,0 +1,1 @@
+CourseAccess::isWebAddress(): the `//` (protocol-relative) guard is removed.

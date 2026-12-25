@@ -297,9 +297,6 @@ final readonly class CourseAccess
         }
 
         // Refuse a protocol-relative address, which leaves the site
-        if (str_starts_with($url, '//')) {
-            return false;
-        }
 
         // A scheme is the text before a colon that comes before any slash, question mark or hash
         if (preg_match('/^([^\/?#]*):/', $url, $match) !== 1) {
