@@ -49,7 +49,7 @@ final class Features
     public const string GROUPS = 'groups';
 
     /**
-     * Staff reporting.
+     * Staff reporting: the Control Panel's course report, its export, and the review of quiz attempts pending a mark.
      */
     public const string REPORTING = 'reporting';
 

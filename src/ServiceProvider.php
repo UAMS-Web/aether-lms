@@ -8,9 +8,12 @@ use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Console\Command;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\RateLimiter;
+use Statamic\CP\Navigation\Nav as Navigation;
 use Statamic\Events\EntryBlueprintFound;
 use Statamic\Events\EntryDeleted;
 use Statamic\Events\EntrySaved;
+use Statamic\Facades\CP\Nav;
+use Statamic\Facades\Permission;
 use Statamic\Facades\User;
 use Statamic\Providers\AddonServiceProvider;
 use Statamic\Tags\Tags;
@@ -34,6 +37,8 @@ use UAMSWeb\Aether\Lms\Progress\CompleteOnPassedQuiz;
 use UAMSWeb\Aether\Lms\Progress\ProgressMemo;
 use UAMSWeb\Aether\Lms\Quizzes\QuizController;
 use UAMSWeb\Aether\Lms\Quizzes\Quizzes;
+use UAMSWeb\Aether\Lms\Reporting\Reports;
+use UAMSWeb\Aether\Lms\Reporting\ReportsController;
 use UAMSWeb\Aether\Lms\Structure\Structure;
 use UAMSWeb\Aether\Lms\Tags\LmsCertificate;
 use UAMSWeb\Aether\Lms\Tags\LmsComplete;
@@ -107,12 +112,13 @@ class ServiceProvider extends AddonServiceProvider
     ];
 
     /**
-     * The routes, served under Statamic's action prefix.
+     * The routes: the front end's, served under Statamic's action prefix, and the Control Panel's reports.
      *
      * @var array<string, string>
      */
     protected $routes = [
         'actions' => __DIR__.'/../routes/actions.php',
+        'cp' => __DIR__.'/../routes/cp.php',
     ];
 
     /**
@@ -184,6 +190,21 @@ class ServiceProvider extends AddonServiceProvider
 
         // Offer the course list and course progress blocks to the page builder, unless the blocks or structure feature is off or the course collection is not installed yet
         CourseBlocks::register($this->app->make(BlockRegistry::class));
+
+        // Give staff the reports permission and a Control Panel link, unless the reporting or structure feature is off
+        if (Reports::enabled()) {
+            Permission::extend(function (): void {
+                Permission::group('aether-lms', 'Aether LMS', function (): void {
+                    Permission::register(Reports::PERMISSION)->label('View LMS reports');
+                });
+            });
+            Nav::extend(function (Navigation $nav): void {
+                $item = $nav->create('LMS reports');
+                $item->section('Tools');
+                $item->route(ReportsController::INDEX);
+                $item->can(Reports::PERMISSION);
+            });
+        }
 
         // Let `php artisan vendor:publish --tag=aether-lms-views` copy the views to where a site's copy replaces the add-on's
         $this->publishes([__DIR__.'/../resources/views' => resource_path('views/vendor/aether-lms')], 'aether-lms-views');

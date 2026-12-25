@@ -201,6 +201,44 @@ final class LearnerRecords
     }
 
     /**
+     * Record a person's mark on an attempt that was pending review, which finishes it.
+     *
+     * The attempt keeps its submitted score and answers; its percentage becomes
+     * the mark, and a pass announces {@see QuizPassed}, which completes the
+     * quiz's lesson or topic as a pass on a quiz with no free-text question does.
+     *
+     * @param  QuizAttempt  $attempt  The attempt, which must be pending review.
+     * @param  float  $percentage  The mark, from 0 to 100.
+     * @param  bool  $passed  Whether the mark meets the quiz's pass threshold.
+     * @param  string  $reviewerId  The id of the user recording the mark.
+     * @return QuizAttempt The attempt, marked.
+     *
+     * @throws \LogicException When the attempt is not pending review.
+     */
+    public function markAttempt(QuizAttempt $attempt, float $percentage, bool $passed, string $reviewerId): QuizAttempt
+    {
+        // Record the mark, the reviewer and when, only while the attempt still waits for one, so two marks at once announce one pass
+        $written = QuizAttempt::query()->whereKey($attempt->id)->where('pending_review', true)->update([
+            'percentage' => round($percentage, 2),
+            'passed' => $passed,
+            'pending_review' => false,
+            'reviewed_at' => Date::now(),
+            'reviewed_by' => $reviewerId,
+        ]);
+        if ($written !== 1) {
+            throw new \LogicException("Quiz attempt {$attempt->id} is not pending review.");
+        }
+        $attempt->refresh();
+
+        // Announce the pass, now that no review can overturn it
+        if ($passed) {
+            event(new QuizPassed($attempt));
+        }
+
+        return $attempt;
+    }
+
+    /**
      * A learner's enrollment in a course.
      *
      * @param  string  $userId  The Statamic user id.
