@@ -23,6 +23,8 @@ use Illuminate\Database\Eloquent\Model;
  * @property bool $pending_review Whether an answer waits for a person to grade it.
  * @property ?array<string, mixed> $answers What the learner submitted, keyed by question, or null for an attempt recorded without them.
  * @property CarbonImmutable $submitted_at When the learner submitted it.
+ * @property ?CarbonImmutable $reviewed_at When a person recorded the mark of an attempt that was pending review, or null.
+ * @property ?string $reviewed_by The id of the user who recorded that mark, or null.
  */
 #[Table(name: 'lms_quiz_attempts')]
 #[WithoutTimestamps]
@@ -43,6 +45,7 @@ final class QuizAttempt extends Model
             'pending_review' => 'boolean',
             'answers' => 'array',
             'submitted_at' => 'immutable_datetime',
+            'reviewed_at' => 'immutable_datetime',
         ];
     }
 }
