@@ -5,7 +5,9 @@ declare(strict_types=1);
 namespace UAMSWeb\Aether\Lms\Blocks;
 
 use Illuminate\Support\Facades\View;
+use Statamic\Facades\Collection;
 use UAMSWeb\Aether\Lms\Features;
+use UAMSWeb\Aether\Lms\Structure\Structure;
 use UAMSWeb\Aether\PageBuilder\BlockRegistry;
 
 /**
@@ -13,7 +15,10 @@ use UAMSWeb\Aether\PageBuilder\BlockRegistry;
  *
  * Each block is a fieldset served as `aether-lms::<handle>` and a view named as the
  * page builder's templates call a block, `page_builder/<handle>`. Both are offered
- * while the `blocks` and `structure` features are on. The views are always findable,
+ * while the `blocks` and `structure` features are on and the `lms_courses`
+ * collection exists: the course progress block's fieldset names that collection,
+ * and a page builder form that offered it before `aether-lms:install-collections`
+ * ran would fail to open. The views are always findable,
  * so a page that stored a block before the switch went off still renders: the tag in
  * each view then draws nothing. The page builder's `blocks.disabled` config list turns
  * either block off by handle.
@@ -46,7 +51,7 @@ final class CourseBlocks
     }
 
     /**
-     * Make the blocks' views findable, and register the blocks while they are offered.
+     * Make the blocks' views findable, and register the blocks while they are on and the course collection exists.
      *
      * @param  BlockRegistry  $registry  The page builder's registry.
      */
@@ -55,8 +60,8 @@ final class CourseBlocks
         // Let a stored block find its view whatever the switches say, so the page still renders
         View::addLocation(self::VIEWS);
 
-        // Offer the blocks in the picker only while they are on
-        if (! self::enabled()) {
+        // Offer the blocks in the picker only while they are on and the course collection they name exists
+        if (! self::enabled() || ! Collection::handleExists(Structure::COURSES)) {
             return;
         }
 

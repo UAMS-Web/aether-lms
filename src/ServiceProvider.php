@@ -182,7 +182,7 @@ class ServiceProvider extends AddonServiceProvider
         // Serve the certificate blueprint, unless the certificates or structure feature is off
         Certificates::registerBlueprints();
 
-        // Offer the course list and course progress blocks to the page builder, unless the blocks or structure feature is off
+        // Offer the course list and course progress blocks to the page builder, unless the blocks or structure feature is off or the course collection is not installed yet
         CourseBlocks::register($this->app->make(BlockRegistry::class));
 
         // Let `php artisan vendor:publish --tag=aether-lms-views` copy the views to where a site's copy replaces the add-on's

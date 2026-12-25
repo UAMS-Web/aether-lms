@@ -2,6 +2,8 @@ Put a course catalog or a learner's progress on a page built with the page build
 
 It assumes the site renders its `page_builder` field the way the page builder's own blocks expect, calling `partial:page_builder/<block handle>` for each block.
 
+The blocks appear in the picker once the collections are installed with `php artisan aether-lms:install-collections` (see [Your first course](Your-first-course.md)). Until the `lms_courses` collection exists they are not offered, so a page builder field's new-entry form opens as it did before the add-on was installed.
+
 ## Steps
 
 1. Open the page in the Control Panel, and in its page builder field choose **Add block**. Under **Interactive**, pick **Course List** or **Course Progress**.
