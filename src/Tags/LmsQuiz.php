@@ -115,7 +115,7 @@ final class LmsQuiz extends Tags
             // Give the field an id carrying the quiz, so two quizzes on one page never share one
             $field = new Field($handle, $config);
             $id = self::fieldId($quiz, $handle);
-            $data = $this->getRenderableField($field, self::ERROR_BAG, fn (array $data): array => ['id' => $id] + $data);
+            $data = $this->getRenderableField($field, self::ERROR_BAG);
             $renderable = $data['field'] ?? null;
             $questions[] = [
                 'handle' => $handle,

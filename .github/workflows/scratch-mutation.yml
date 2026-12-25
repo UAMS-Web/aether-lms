@@ -1,0 +1,29 @@
+# Scratch: runs named test files against one hand mutation for UAMS-Web/aether-lms#65. Never merged.
+name: Scratch mutation
+on:
+  push:
+    branches: ['scratch/65-*']
+permissions:
+  contents: read
+jobs:
+  pest:
+    name: Scratch mutation
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup
+        with:
+          php-version: '8.4'
+      - name: The mutation
+        run: cat .mutation-65
+      - name: Run the named tests
+        run: |
+          set +e
+          vendor/bin/pest $(cat .mutation-65-tests) --colors=never > pest.out 2>&1
+          echo "pest exit $?"
+          cat pest.out
+          {
+            echo '## Mutation'; echo; cat .mutation-65; echo
+            echo '## Result'; echo; echo '```'; grep -E 'FAILED|Tests:' pest.out; echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"

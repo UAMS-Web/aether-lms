@@ -1,0 +1,1 @@
+LmsQuiz::questions(): the quiz-specific id callback is removed from getRenderableField().
