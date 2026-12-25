@@ -36,7 +36,7 @@ Put the download link on the course page, or a lesson or topic of it, with the `
 
 ```antlers
 {{ lms_certificate }}
-    {{ if issued }}<a href="{{ download_url }}">Download your certificate</a>{{ /if }}
+    {{ if issued }}<a href="{{ download_url | sanitize }}">Download your certificate</a>{{ /if }}
 {{ /lms_certificate }}
 ```
 
