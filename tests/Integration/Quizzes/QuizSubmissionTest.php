@@ -8,6 +8,8 @@ use Illuminate\Filesystem\Filesystem;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Event;
+use Illuminate\Support\MessageBag;
+use Illuminate\Support\ViewErrorBag;
 use Statamic\Entries\Collection as StatamicCollection;
 use Statamic\Entries\Entry;
 use Statamic\Facades\Antlers;
@@ -19,6 +21,7 @@ use UAMSWeb\Aether\Lms\Quizzes\Quizzes;
 use UAMSWeb\Aether\Lms\Records\LearnerRecords;
 use UAMSWeb\Aether\Lms\Records\QuizAttempt;
 use UAMSWeb\Aether\Lms\Structure\Structure;
+use UAMSWeb\Aether\Lms\Tags\LmsQuiz;
 
 /**
  * `POST /!/aether-lms/quiz/{quiz}` scores a learner's answers and records the
@@ -266,8 +269,8 @@ it("labels a free-text question's field with the question, where a choice questi
     $html = renderQuizTag('written');
 
     // Expect the written question's text as the label of its textarea, so it has an accessible name
-    expect($html)->toContain('<label class="lms-quiz__question-text" for="aether-lms-quiz-form-q2-field">Explain why</label>')
-        ->and($html)->toMatch('/<textarea\s+id="aether-lms-quiz-form-q2-field"/')
+    expect($html)->toContain('<label class="lms-quiz__question-text" for="aether-lms-quiz-written-q2-field">Explain why</label>')
+        ->and($html)->toMatch('/<textarea\s+id="aether-lms-quiz-written-q2-field"/')
         ->and($html)->toContain('<legend class="lms-quiz__question-text">Pick the right one</legend>');
 });
 
@@ -371,4 +374,37 @@ it('renders a free-text question as a textarea', function (): void {
 
     // Expect a textarea named for the question
     expect($html)->toMatch('/<textarea[^>]*name="q2"/');
+});
+
+it('gives every question field, label and error its own id when two quizzes on one page share a handle', function (): void {
+    // A second quiz on the open course whose questions have the same handles as the first's, and an error left on each
+    outlineEntry(Quizzes::COLLECTION, 'written-too', ['title' => 'Written too', 'owner' => 'open', 'pass_percent' => 50, 'questions' => [
+        ['id' => 'q1', 'type' => 'choice', 'enabled' => true, 'question' => 'Pick again', 'question_fieldtype' => 'radio', 'weighted_score_query' => false, 'options' => [
+            ['id' => 'a', 'is_correct' => true, 'label' => 'Right'],
+        ]],
+        ['id' => 'q2', 'type' => 'free_text', 'enabled' => true, 'question' => 'Explain again'],
+    ]]);
+    session()->put('errors', (new ViewErrorBag)->put(LmsQuiz::ERROR_BAG, new MessageBag(['q1' => 'Choose an answer.', 'q2' => 'Write an answer.'])));
+    $this->actingAs(enrollmentUser('learner'));
+
+    // Draw both quizzes on one page
+    $html = (string) Antlers::parse('{{ lms_quiz quiz="written" }}{{ lms_quiz quiz="written-too" }}', [], trusted: true);
+
+    // Expect no id twice, each label naming its own quiz's field, and each reference naming an id on the page
+    preg_match_all('/\sid="([^"]+)"/', $html, $ids);
+    preg_match_all('/\s(?:for|aria-describedby)="([^"]+)"/', $html, $references);
+    expect($ids[1])->toBe(array_values(array_unique($ids[1])))
+        ->and(array_diff(explode(' ', implode(' ', $references[1])), $ids[1]))->toBe([])
+        ->and($html)->toContain('<label class="lms-quiz__question-text" for="aether-lms-quiz-written-q2-field">Explain why</label>')
+        ->and($html)->toContain('<label class="lms-quiz__question-text" for="aether-lms-quiz-written-too-q2-field">Explain again</label>')
+        ->and($html)->toContain('id="aether-lms-quiz-written-q2-field-error"')
+        ->and($html)->toContain('id="aether-lms-quiz-written-too-q2-field-error"')
+        ->and(count($ids[1]))->toBeGreaterThan(6);
+});
+
+it('builds a field id only from characters an id holds', function (): void {
+    $quiz = mustBe(Entry::class, Statamic\Facades\Entry::find('quiz'), 'quiz');
+    $quiz->id('a b.c_d/é');
+
+    expect(LmsQuiz::fieldId($quiz, 'question_1'))->toBe('aether-lms-quiz-a-b-c-d-question-1-field');
 });

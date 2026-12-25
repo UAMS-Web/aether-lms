@@ -112,12 +112,14 @@ final class LmsQuiz extends Tags
                 continue;
             }
 
+            // Give the field an id carrying the quiz, so two quizzes on one page never share one
             $field = new Field($handle, $config);
-            $data = $this->getRenderableField($field, self::ERROR_BAG);
+            $id = self::fieldId($quiz, $handle);
+            $data = $this->getRenderableField($field, self::ERROR_BAG, fn (array $data): array => ['id' => $id] + $data);
             $renderable = $data['field'] ?? null;
             $questions[] = [
                 'handle' => $handle,
-                'id' => is_string($data['id'] ?? null) ? $data['id'] : $handle,
+                'id' => $id,
                 'question' => $text,
                 'type' => (string) $type,
                 'error' => is_string($data['error'] ?? null) ? $data['error'] : null,
@@ -126,5 +128,24 @@ final class LmsQuiz extends Tags
         }
 
         return $questions;
+    }
+
+    /**
+     * A question's field id, unique to its quiz on a page.
+     *
+     * Statamic builds a field's id from the form name and the field's handle,
+     * and every quiz shares one form name, so two quizzes whose questions share
+     * a handle would share ids. The quiz id is added, and each run of characters
+     * other than letters and digits becomes one hyphen.
+     *
+     * @param  Entry  $quiz  The quiz entry.
+     * @param  string  $handle  The question's handle.
+     * @return string The id, such as `aether-lms-quiz-check-in-question-1-field`.
+     */
+    public static function fieldId(Entry $quiz, string $handle): string
+    {
+        $raw = 'aether-lms-quiz-'.QuizTaking::id($quiz).'-'.$handle.'-field';
+
+        return (string) preg_replace('/[^A-Za-z0-9]+/', '-', $raw);
     }
 }
