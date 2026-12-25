@@ -37,5 +37,9 @@ it('refuses any other scheme, and the forms a browser reads as one', function (s
     'a newline inside the scheme' => "java\nscript:alert(1)",
     'a control character' => "\x01javascript:alert(1)",
     'protocol-relative' => '//evil.test/a',
+    // Browsers drop a tab or a newline anywhere in an address, and spaces before it, so each of these is protocol-relative once read
+    'a tab between the slashes' => "/\t/evil.test/a",
+    'a newline between the slashes' => "/\n/evil.test/a",
+    'a leading space before the slashes' => ' //evil.test/a',
     'a backslash' => '/\\evil.test/a',
 ]);
