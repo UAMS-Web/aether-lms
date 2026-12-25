@@ -1,0 +1,1 @@
+CourseAccess::isWebAddress(): the whitespace, control-character and backslash guard is removed (only the empty check stays).
