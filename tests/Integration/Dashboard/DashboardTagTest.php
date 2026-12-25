@@ -259,3 +259,28 @@ it('leaves the quiz section out when it lists no attempts', function (): void {
     // Expect no quiz section
     expect(renderDashboard('{{ lms_dashboard attempts="0" }}{{ if quizzes_enabled }}quizzes{{ /if }}{{ /lms_dashboard }}'))->toBe('');
 });
+
+it('links a course, lesson or quiz page only to a web address, escaped', function (string $redirect, ?string $href): void {
+    // Give the course in progress, its next lesson and the quiz's lesson a redirect, as a host's blueprint field could
+    foreach (['doing', 'doing-two', 'doing-one'] as $id) {
+        $entry = mustBe(Entry::class, Entries::find($id), $id);
+        $entry->set('redirect', $redirect);
+        $entry->save();
+    }
+
+    $this->actingAs($this->learner);
+    $html = renderDashboard();
+
+    // Expect each link escaped, or the titles shown without one
+    if ($href === null) {
+        expect($html)->not->toContain('javascript')
+            ->and($html)->toContain('<h3 class="lms-dashboard__course-title">Doing</h3>')
+            ->and($html)->not->toContain('lms-dashboard__next');
+    } else {
+        expect(substr_count($html, 'href="'.$href.'"'))->toBe(3)
+            ->and($html)->not->toContain('<b>');
+    }
+})->with([
+    'a refused scheme' => ['javascript:alert(1)', null],
+    'an address to escape' => ['/a"><b>x', '/a&quot;&gt;&lt;b&gt;x'],
+]);

@@ -265,16 +265,48 @@ final readonly class CourseAccess
     }
 
     /**
-     * An entry's site-relative address.
+     * An entry's address, safe to link to and redirect to.
+     *
+     * An entry with a `redirect` value, which a host's blueprint may add, gives
+     * that value as its address. Only a relative address, or an `http` or `https`
+     * one, comes back; any other scheme, such as `javascript:`, an address
+     * starting `//` or `\\`, and one holding whitespace or control characters,
+     * which a browser strips before reading the scheme, give null.
      *
      * @param  Entry  $entry  An entry.
-     * @return ?string The address, or null when its collection gives it none.
+     * @return ?string The address, or null when its collection gives it none or it is refused.
      */
     public static function url(Entry $entry): ?string
     {
         $url = $entry->url();
 
-        return is_string($url) && $url !== '' ? $url : null;
+        return is_string($url) && self::isWebAddress($url) ? $url : null;
+    }
+
+    /**
+     * Whether an address is relative, or uses the `http` or `https` scheme.
+     *
+     * @param  string  $url  The address.
+     * @return bool True when it is safe to link to.
+     */
+    public static function isWebAddress(string $url): bool
+    {
+        // Refuse an empty address, whitespace and control characters, and a backslash, which browsers read as a slash
+        if ($url === '' || preg_match('/[\x00-\x20\x7F\\\\]/', $url) === 1) {
+            return false;
+        }
+
+        // Refuse a protocol-relative address, which leaves the site
+        if (str_starts_with($url, '//')) {
+            return false;
+        }
+
+        // A scheme is the text before a colon that comes before any slash, question mark or hash
+        if (preg_match('/^([^\/?#]*):/', $url, $match) !== 1) {
+            return true;
+        }
+
+        return in_array(strtolower($match[1]), ['http', 'https'], true);
     }
 
     /**

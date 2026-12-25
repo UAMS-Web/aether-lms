@@ -346,3 +346,25 @@ it('takes the course a progress block names as an entry, a query of one, or an i
     'a list of one' => [fn (): mixed => collect([Entry::find('free')])],
     'an id' => ['free'],
 ]);
+
+it('links a course only to a web address, escaped, in both blocks', function (string $redirect, ?string $href): void {
+    // Give the free course a redirect, as a host's blueprint field could
+    $free = enrollmentCourse('free', 'free');
+    $free->set('redirect', $redirect);
+    $free->save();
+
+    $list = renderBlock(CourseBlocks::COURSE_LIST, ['block_heading' => 'Courses', 'access_modes' => ['free'], 'limit' => null]);
+    $progress = renderBlock(CourseBlocks::COURSE_PROGRESS, ['block_heading' => 'Progress', 'course' => $free]);
+
+    // Expect the escaped address, or no link at all
+    if ($href === null) {
+        expect($list)->toContain('lms-course-list__course')->not->toContain('lms-course-list__link')->not->toContain('javascript')
+            ->and($progress)->toContain('lms-course-progress__summary')->not->toContain('<a ')->not->toContain('javascript');
+    } else {
+        expect($list)->toContain('class="lms-course-list__link" href="'.$href.'"')->not->toContain('<b>')
+            ->and($progress)->toContain('<a href="'.$href.'">')->not->toContain('<b>');
+    }
+})->with([
+    'a refused scheme' => ['javascript:alert(1)', null],
+    'an address to escape' => ['/a"><b>x', '/a&quot;&gt;&lt;b&gt;x'],
+]);
