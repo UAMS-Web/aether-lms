@@ -351,6 +351,20 @@ it('makes the block views findable while the blocks are off, so a stored block s
         ->and(trim(renderBlock(CourseBlocks::COURSE_LIST, ['block_heading' => 'Courses'])))->toBe('');
 });
 
+it('names the progress bar after its course, as plain text', function (): void {
+    // Give the free course a title holding markup and a quote, and enroll a learner in it
+    $free = enrollmentCourse('free', 'free');
+    $free->set('title', 'Safe <b>lifting</b> "basics"');
+    $free->save();
+    (new LearnerRecords)->enroll('learner', 'free');
+    $this->actingAs(enrollmentUser('learner'));
+
+    $progress = renderBlock(CourseBlocks::COURSE_PROGRESS, ['block_heading' => 'Your progress', 'course' => $free]);
+
+    // Expect the name a screen reader announces with the percentage (WCAG 4.1.2)
+    expect($progress)->toContain('aria-label="Progress in Safe lifting &quot;basics&quot;">0%</progress>');
+});
+
 it('takes the course a progress block names as an entry, a query of one, or an id', function (mixed $course): void {
     // Enroll a learner and render the progress for each shape of the course value
     (new LearnerRecords)->enroll('learner', 'free');
