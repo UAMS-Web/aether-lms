@@ -389,3 +389,13 @@ it('links a course only to a web address, escaped, in both blocks', function (st
     'a refused scheme' => ['javascript:alert(1)', null],
     'an address to escape' => ['/a"><b>x', '/a&quot;&gt;&lt;b&gt;x'],
 ]);
+
+it('prints the course list description as text, escaped once', function (): void {
+    // Render the block with typed markup and an entity in its description
+    $html = renderBlock(CourseBlocks::COURSE_LIST, ['block_heading' => 'Courses', 'block_description' => 'Start<b>here</b>&amp;', 'access_modes' => ['free'], 'limit' => null]);
+
+    // Expect the description as typed, with no tag of its own
+    expect($html)->toContain('Start&lt;b&gt;here&lt;/b&gt;&amp;')
+        ->not->toContain('<b>')
+        ->not->toContain('&amp;amp;');
+});

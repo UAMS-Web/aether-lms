@@ -14,7 +14,9 @@
 		:block_aria_label="block_heading"
 	}}
 		{{ partial:page_builder/components/container_row }}
-			{{ partial:page_builder/components/block_header :heading="block_heading" :description="block_description" }}
+			{{# The shared header prints a passed description as markup, so the plain text is escaped here. #}}
+			{{ $description_text = block_description ? ( block_description | sanitize ) : null }}
+			{{ partial:page_builder/components/block_header :heading="block_heading" :description="$description_text" }}
 			<ul class="lms-course-list__courses col-12">
 				{{ courses }}
 					<li class="lms-course-list__course" data-access-mode="{{ access_mode }}">
