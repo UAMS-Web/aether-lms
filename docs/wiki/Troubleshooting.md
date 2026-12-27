@@ -24,7 +24,7 @@ local.ERROR: Undefined array key 0
 
 ## A lesson shows "enrollment required" with a 403
 
-The page title ends in `: enrollment required`, and the page says `Sign in and enroll in the course to view its lessons and topics.`, or, for a `closed` course, `Only learners enrolled by staff can view this course.`
+The page title ends in `: enrollment required`, and the page says `Sign in and enroll in the course to view its lessons and topics.` to a visitor, `Enroll in the course to view its lessons and topics.` to a signed-in user, or, for a `closed` course, `Only learners enrolled by staff can view this course.`
 
 **Cause:** the course's access mode is `free` or `closed`, and the user is not enrolled, not in one of its user groups, and not staff.
 
@@ -78,10 +78,28 @@ Browsershot could not render the certificate: Error: Could not find chrome-headl
 
 The learner completes the course, but `lms_certificate_issued` has no row for them, so there is nothing to download.
 
-**Cause:** no published entry in `lms_certificates` names the course in its **Course** field, `features.certificates` or `features.structure` is off, or the learner's user record no longer exists, which the log reports as `Aether LMS issued no certificate: the learner could not be found.` When issuing itself failed, the log holds `Aether LMS could not issue a certificate.` with the `user_id`, `course_id` and `error`; the course is still recorded as complete.
+**Cause:** the course's access mode is `open`, so the learner has no enrollment to complete, no published entry in `lms_certificates` names the course in its **Course** field, `features.certificates` or `features.structure` is off, or the learner's user record no longer exists, which the log reports as `Aether LMS issued no certificate: the learner could not be found.` When issuing itself failed, the log holds `Aether LMS could not issue a certificate.` with the `user_id`, `course_id` and `error`; the course is still recorded as complete.
 
-**Fix:** publish a template naming the course, or fix what the logged error names. The learner is issued the certificate the next time they open a page showing `{{ lms_certificate }}`.
+**Fix:** set an `open` course to `free` or `closed` and have the learner enroll, publish a template naming the course, or fix what the logged error names. The learner is issued the certificate the next time they open a page showing `{{ lms_certificate }}`.
 
 ## Fixed
 
-Problems fixed in a release stay here, with the release that fixed them, instead of being deleted. None yet.
+Problems fixed in a release stay here, with the release that fixed them, instead of being deleted.
+
+### A typed character shows as something else in the Course List block
+
+An ampersand, a quotation mark or an angle bracket in the block's description was read as markup.
+
+**Fixed in v0.3.1:** the description prints as typed.
+
+### A new entry's form fails with `Collection [lms_courses] not found`
+
+A form with a page builder field failed on a site that had not run `aether-lms:install-collections`.
+
+**Fixed in v0.3.0:** the course blocks are offered only once the collections exist.
+
+### Two quizzes on one page share their field ids
+
+Selecting a question's label in the second quiz could move to the first.
+
+**Fixed in v0.3.0:** each quiz's fields have their own ids.

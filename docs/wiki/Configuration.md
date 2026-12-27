@@ -6,11 +6,11 @@ php artisan vendor:publish --tag=aether-lms-config
 
 ## Feature switches
 
-Each switch is on by default, and a switch missing from a published copy counts as on. Turning one off disables that feature alone.
+Each switch is on by default, and a switch missing from a published copy counts as on. Turning one off disables that feature alone, except `features.structure`, which every other feature but enrollment and groups needs.
 
 | Key | Environment variable | Effect when off |
 | --- | --- | --- |
-| `features.structure` | `AETHER_LMS_STRUCTURE` | The course, lesson, topic, quiz and certificate blueprints are not served, `aether-lms:install-collections` refuses to run, the page builder blocks are withdrawn, progress stops, and so do quizzes: `lms_quiz` renders nothing and the quiz route answers 404. |
+| `features.structure` | `AETHER_LMS_STRUCTURE` | The course, lesson, topic, quiz and certificate blueprints are not served, `aether-lms:install-collections` refuses to run, the page builder blocks are withdrawn, progress stops, and so do quizzes: `lms_quiz` renders nothing and the quiz route answers 404. `lms_dashboard`, `lms_outline` and `lms_certificate` render nothing, no certificate is issued, and the certificate routes and the **LMS reports** pages answer 404. |
 | `features.quizzes` | `AETHER_LMS_QUIZZES` | The quiz blueprint is not served, `aether-lms:install-collections` skips `lms_quizzes`, `lms_quiz` renders nothing, the quiz route answers 404, and a lesson with a quiz can be completed by hand. |
 | `features.enrollment` | `AETHER_LMS_ENROLLMENT` | Every course's lessons and topics can be viewed by anyone, `lms_enroll` renders nothing, the enroll route answers 404, and `aether-lms:enroll-groups` refuses to run. Completing a lesson and taking a quiz in a `free` or `closed` course still need an enrollment, a group membership or staff. Linear progression still locks lessons. |
 | `features.progress` | `AETHER_LMS_PROGRESS` | `lms_complete` and `lms_progress` render nothing, the completion route answers 404, and no lesson is locked. |
@@ -24,10 +24,10 @@ Each switch is on by default, and a switch missing from a published copy counts 
 
 | Key | Environment variable | Default | Effect |
 | --- | --- | --- | --- |
-| `enrollment.login_url` | `AETHER_LMS_LOGIN_URL` | `/login` | Where a visitor is sent to sign in. The add-on has no sign-in page of its own, and appends `redirect`, the path to come back to. |
+| `enrollment.login_url` | `AETHER_LMS_LOGIN_URL` | `/login` | Where a visitor is sent to sign in. The add-on has no sign-in page of its own, and appends `redirect`, the path to come back to. In v0.3.1 the link `lms_quiz` shows has no `redirect`. |
 | `enrollment.attempts_per_minute` | `AETHER_LMS_ENROLL_ATTEMPTS` | `10` | Enroll requests a minute, per user, or per address for a visitor. |
-| `quizzes.submissions_per_minute` | `AETHER_LMS_QUIZ_SUBMISSIONS` | `10` | Quiz submissions a minute per user, across every quiz. |
-| `progress.completions_per_minute` | `AETHER_LMS_COMPLETIONS` | `30` | Requests to mark a lesson or topic complete, a minute per user. |
+| `quizzes.submissions_per_minute` | `AETHER_LMS_QUIZ_SUBMISSIONS` | `10` | Quiz submissions a minute, per user, or per address for a visitor, across every quiz. |
+| `progress.completions_per_minute` | `AETHER_LMS_COMPLETIONS` | `30` | Requests to mark a lesson or topic complete, a minute, per user, or per address for a visitor. |
 | `certificates.requests_per_minute` | `AETHER_LMS_CERTIFICATE_REQUESTS` | `30` | Certificate verification and download requests a minute, per user, or per address for a visitor. |
 
 ## Views

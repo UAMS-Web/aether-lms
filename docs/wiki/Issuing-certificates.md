@@ -26,11 +26,11 @@ The migration creates `lms_certificate_issued`, and the command creates the **Ce
 
 ## What a learner gets
 
-When a learner completes the course's last lesson, a certificate is issued once, with their name as their user record has it then (their email address when it has none), the course title and the completion date. It carries a 12-character verification code.
+When an enrolled learner completes the course's last lesson, a certificate is issued once, with their name as their user record has it then (their email address when it has none), the course title and the completion date. It carries a 12-character verification code. An `open` course enrolls nobody but the members of its user groups, so it is not marked complete and issues no certificate to anyone else: set the course to `free` or `closed` to issue one.
 
 The date is printed in the timezone `certificates.timezone` names (the application's when it names none), so a learner who completes at 8 PM Central gets that day's date even when the application runs in UTC. Month names and the document's language follow the course localization the learner completed (the site of the page they finished the last lesson or passed the last quiz on), falling back to the origin course's. A certificate issued later, because certificates were off or issuing failed at completion, is in the origin course's language. Both are kept with the certificate when it is issued: the PDF, the verification page, the `lms_certificate` tag and the dashboard print the same date, and a later change to the setting alters new certificates only. A certificate issued before the language and zone were kept goes on printing as it did, in the application's timezone and its course's site language.
 
-**Note:** run `php artisan migrate` after upgrading. The two columns this adds are where a new certificate's language and timezone are kept, and until they exist no certificate is issued: each attempt is logged as an error.
+**Note:** run `php artisan migrate` after upgrading from v0.1.0. It creates the `lms_certificate_issued` table, with the columns that keep a new certificate's language and timezone, and until they exist no certificate is issued: each attempt is logged as an error.
 
 Put the download link on the course page, or a lesson or topic of it, with the `lms_certificate` tag, which shows the signed-in learner their own certificate:
 

@@ -6,12 +6,12 @@ Lock each lesson of a course until the learner has completed every lesson before
 2. A learner who opens a later lesson now sees a locked page, with a 403 status, naming the first earlier lesson they have not completed and linking to it. A topic is locked with its lesson.
 3. Until it opens, the lesson's completion control is refused and its quizzes refuse a submission.
 
-Staff are never locked out. A visitor, who has completed nothing, can open only the first lesson. The lock applies in every access mode, including `open`, and with the `enrollment` switch off.
+Staff are never locked out. In an `open` course a visitor, who has completed nothing, can open only the first lesson; a `free` or `closed` course opens no lesson to a visitor. The lock applies in every access mode, including `open`, and with the `enrollment` switch off.
 
 ## Complete a lesson by passing its quiz
 
 1. Under **Quizzes**, create a quiz, set its **Belongs to** field to the lesson, give it a pass mark as a percentage, and add its questions.
-2. Put the quiz on the lesson page:
+2. The add-on's lesson template draws the quiz by itself. On a site with its own lesson template, put the quiz on the lesson page:
 
    ```antlers
    {{ lms_quiz quiz="<quiz id>" }}
