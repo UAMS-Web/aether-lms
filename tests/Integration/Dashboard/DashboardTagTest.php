@@ -234,11 +234,13 @@ it('escapes every title it prints, as text and in an attribute', function (): vo
 });
 
 it('leaves out a course in progress the learner may no longer open, as when they left the group that enrolled them', function (bool $member, string $expected): void {
-    // Enroll the learner in a closed course through a group, then keep them in it or not
+    // Enroll the learner in a closed course through a group, before the course in progress, then keep them in it or not
     enrollmentGroups($this->directory, 'cohort');
     enrollmentCourse('grouped', 'closed');
     outlineEntry(Structure::COURSES, 'grouped', ['access_mode' => 'closed', 'groups' => ['cohort'], 'lessons' => ['grouped-lesson']]);
+    Date::setTestNow('2026-12-25 09:00:00');
     app(LearnerRecords::class)->enrollThroughGroup('learner', 'grouped');
+    Date::setTestNow();
     if ($member) {
         $this->learner->groups(['cohort']);
         $this->learner->save();
