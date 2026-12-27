@@ -1,6 +1,6 @@
 Staff see who is enrolled in a course, how far each learner has got and how they scored, download that as a spreadsheet, and mark the quiz answers that wait for a person. All of it is in the Control Panel under **Tools**, **LMS reports**.
 
-**Note:** run `php artisan migrate` after upgrading. The reports read the review columns this release adds to `lms_quiz_attempts`.
+**Note:** run `php artisan migrate` after upgrading from a version before v0.3.0. Recording a mark writes the review columns v0.3.0 added to `lms_quiz_attempts`.
 
 ## Who can open the reports
 
@@ -31,7 +31,7 @@ A quiz with a free-text question records each attempt as pending review: it neit
 2. Each attempt shows the quiz, the learner, what they submitted, the percentage their choice questions scored, and the quiz's pass mark.
 3. Enter a mark from 0 to 100 and select **Record mark**.
 
-The mark becomes the attempt's percentage. It passes when it meets the quiz's **Pass percent**, as a scored attempt does; a quiz with no pass percent is never passed. A pass completes the lesson or topic once every quiz on it is passed, and with it the course and its certificate, exactly as passing a choice-only quiz does. The attempt records who marked it and when. An attempt can be marked once.
+The mark becomes the attempt's percentage. It passes when it meets the quiz's **Pass mark**, as a scored attempt does; a quiz with no pass mark is never passed. A pass completes the lesson or topic once every quiz on it is passed, and with it the course and its certificate, exactly as passing a choice-only quiz does. The attempt records who marked it and when. An attempt can be marked once.
 
 ## Reference
 

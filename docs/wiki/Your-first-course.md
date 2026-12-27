@@ -9,7 +9,7 @@ php artisan aether-lms:install-collections
 php artisan migrate
 ```
 
-The first command prints `Created: lms_courses`, `Created: lms_lessons`, `Created: lms_topics` and `Created: lms_quizzes`. The second creates the `lms_enrollments`, `lms_progress` and `lms_quiz_attempts` tables. Run either again at any time: an existing collection prints `Exists:` and is left alone.
+The first command prints `Created: lms_courses`, `Created: lms_lessons`, `Created: lms_topics`, `Created: lms_quizzes` and `Created: lms_certificates`. The second creates the `lms_enrollments`, `lms_progress`, `lms_quiz_attempts` and `lms_certificate_issued` tables. Run either again at any time: an existing collection prints `Exists:` and is left alone.
 
 **Note:** on Statamic 6.43 or 6.44 the Control Panel cannot read the add-on's blueprints until the site applies a patch. See [the troubleshooting entry](Troubleshooting.md#a-courses-entry-form-has-no-fields-or-the-blueprint-is-not-found).
 
@@ -27,7 +27,7 @@ The templates link the add-on's small stylesheet, which reads the site's Bootstr
 php artisan vendor:publish --tag=aether-lms-views
 ```
 
-A view in `resources/views/vendor/aether-lms/` replaces the add-on's view of the same name; delete the copies you do not change, so later releases still reach them. A collection whose template was set before this release keeps it: set it to the add-on's template under *Configure* to use these pages. **Note:** in v0.1.0 the `locked` and `not-enrolled` views were whole documents; they are now the content of a page the add-on wraps in the site's layout, so a copy made from v0.1.0 has to drop its `<html>`, `<head>` and `<body>`. [Tags](Tags.md) lists `lms_outline` and `lms_styles`, which the templates are built from, and every other tag.
+A view in `resources/views/vendor/aether-lms/` replaces the add-on's view of the same name; delete the copies you do not change, so later releases still reach them. A collection created with v0.1.0, or given another template, keeps what it has: set it to the add-on's template under *Configure* to use these pages. **Note:** in v0.1.0 the `locked` and `not-enrolled` views were whole documents; they are now the content of a page the add-on wraps in the site's layout, so a copy made from v0.1.0 has to drop its `<html>`, `<head>` and `<body>`. [Tags](Tags.md) lists `lms_outline` and `lms_styles`, which the templates are built from, and every other tag.
 
 ## 4. Create a course and its lessons
 

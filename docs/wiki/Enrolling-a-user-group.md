@@ -1,6 +1,6 @@
 Give everyone in a Statamic user group a course, including people added to the group later, without each of them enrolling.
 
-A group enrolls its members in a `free` or `closed` course. An `open` course needs no enrollment at all, so a group on one changes nothing.
+A group enrolls its members in a `free` or `closed` course. An `open` course needs no enrollment to view, and `aether-lms:enroll-groups` skips it. In v0.3.1 a group on one still has an effect: a member who completes a lesson or submits a quiz there gets an enrollment recorded, so the course can be completed and can issue them a certificate.
 
 ## Steps
 
