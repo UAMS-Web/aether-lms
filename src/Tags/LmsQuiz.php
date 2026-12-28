@@ -81,7 +81,7 @@ final class LmsQuiz extends Tags
             'questions' => $this->questions($quiz),
             ...$taking->standing($quiz, $user),
             ...app(EnrollmentState::class)->for($course, $user),
-            'login_url' => EnrollmentState::loginUrl(request()->url()),
+            'login_url' => EnrollmentState::loginUrl(request()->getRequestUri()),
             'can_enroll' => $user !== null && app(CourseAccess::class)->canSelfEnroll($user, $course),
         ];
 

@@ -24,7 +24,7 @@ Each switch is on by default, and a switch missing from a published copy counts 
 
 | Key | Environment variable | Default | Effect |
 | --- | --- | --- | --- |
-| `enrollment.login_url` | `AETHER_LMS_LOGIN_URL` | `/login` | Where a visitor is sent to sign in. The add-on has no sign-in page of its own, and appends `redirect`, the path to come back to. In v0.3.1 the link `lms_quiz` shows has no `redirect`. |
+| `enrollment.login_url` | `AETHER_LMS_LOGIN_URL` | `/login` | Where a visitor is sent to sign in. The add-on has no sign-in page of its own, and appends `redirect`, the path to come back to. |
 | `enrollment.attempts_per_minute` | `AETHER_LMS_ENROLL_ATTEMPTS` | `10` | Enroll requests a minute, per user, or per address for a visitor. |
 | `quizzes.submissions_per_minute` | `AETHER_LMS_QUIZ_SUBMISSIONS` | `10` | Quiz submissions a minute, per user, or per address for a visitor, across every quiz. |
 | `progress.completions_per_minute` | `AETHER_LMS_COMPLETIONS` | `30` | Requests to mark a lesson or topic complete, a minute, per user, or per address for a visitor. |
