@@ -162,3 +162,12 @@ Oldest first, one entry per closed decision, so **a new entry is appended to the
 
 **Rejected.** The application's timezone (an evening completion prints the next day when the application runs in UTC); the learner's timezone (it needs a stored learner zone, and a certificate date that can change with learner data); the origin's language (a learner who completed a French localization gets another language's certificate). Reading the setting at render time rather than keeping it: a certificate rendered before a change would disagree with its verification page after it. Refusing to issue on a mistyped zone: a setting error would stop every certificate.
 
+## 2026-12-28: An `open` course enrolls nobody through a user group (#87)
+
+**Decision.** Josh chose on 2026-12-28 that a user group on an `open` course enrolls none of its members: `recordGroupEnrollment()` checks the course's mode. Enrollments already written stay as records and can still complete the course. #89 builds it and carries the wiki text.
+
+**Why.** The README and the `aether-lms:enroll-groups` command already say the field enrolls members of a `free` or `closed` course, and a course that some learners need to complete can be set to `free`. Keeping the written enrollments means no learner loses something already granted. How many exist on `open` courses has not been measured.
+
+**Rejected.** A group on an `open` course enrolling its members: certificates there would be issued to group members only, and the command, the README and the wiki would all change. Stopping the written enrollments from counting: it takes back something already granted.
+
+**Companion.** `UAMS-Web/aether-lms#87`.
