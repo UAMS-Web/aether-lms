@@ -6,6 +6,7 @@ use Illuminate\Contracts\Cache\Lock;
 use Illuminate\Contracts\Cache\LockTimeoutException;
 use Illuminate\Filesystem\Filesystem;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\MessageBag;
@@ -180,6 +181,14 @@ it('sends a visitor to sign in, recording nothing', function (): void {
     $response->assertRedirect('/login?redirect=%2Flms_lessons%2Ffree-lesson');
     expect(QuizAttempt::query()->count())->toBe(0)
         ->and(renderQuizTag('quiz'))->toContain('to take this quiz.');
+});
+
+it('gives a visitor a sign-in link that comes back to the page the quiz is on', function (): void {
+    // Render the tag on a lesson page reached with a query
+    app()->instance('request', Request::create('/lms_lessons/free-lesson?page=2'));
+
+    // Expect the link to carry the path and query
+    expect(renderQuizTag('quiz'))->toContain('href="/login?redirect=%2Flms_lessons%2Ffree-lesson%3Fpage%3D2"');
 });
 
 it('lets staff, and anyone signed in on an open course, take a quiz without enrolling', function (string $user, bool $super, string $quiz): void {
