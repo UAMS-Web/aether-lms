@@ -111,7 +111,7 @@ npm install --save-dev vitest jsdom vue @vue/test-utils @vitejs/plugin-vue
 
 ## Adding a stub
 
-A component the harness does not stub (say `Card`) is added in the setup file when every test
+A component the harness does not stub (say `Tabs`) is added in the setup file when every test
 needs it, or per test file with `stubUi()` / `stubCore()`. Static `import` statements run before the
 body of a test file, so register the stub from a setup file, or load the component with a dynamic
 `import()` after calling it:
@@ -119,7 +119,7 @@ body of a test file, so register the stub from a setup file, or load the compone
 ```js
 import { builders, stubUi } from './testing/statamic-harness.js';
 
-stubUi('Card', builders.plain('Card'));
+stubUi('Tabs', builders.plain('Tabs'));
 const { default: Component } = await import('./MyFieldtype.vue');
 ```
 
@@ -158,15 +158,14 @@ harness turned exactly one test red, and restoring the harness turned all eight 
 
 | Package | Range | Reason |
 | --- | --- | --- |
-| `vitest` | `^5.1.0` | Declared by `aether-form-settings` (`^5.0.3`), `aether-multisite-forms` and `aether-redirects` (`^5`). The worked test passed on 5.1.0. |
+| `vitest` | `^5.1.0` | Declared at major 5 by `aether-form-settings`, `aether-multisite-forms` and `aether-redirects`. The worked test passed on 5.1.0. |
 | `jsdom` | `^29.1.1` | The version `uams-statamic` pins. Passed with `vitest` 5.1.0. `happy-dom` is not measured here; a repository that prefers it changes `environment` and re-runs the controls above. |
 | `vue` | `^3.5.43` | Declare it directly. `aether-form-settings` resolved 3.5.43 only through `@statamic/cms`, which breaks the day that dependency drops it. |
 | `@vue/test-utils` | `^2.5.1` | The `mount()` and `emitted()` API the worked test uses; `vue` 3.x peer. |
 | `@vitejs/plugin-vue` | `^6.0.10` | Compiles `.vue` files under Vitest. `@statamic/cms` depends on `^6.0.0`, so the `statamic()` plugin brings it, but the harness config imports it directly. |
 
-**Drift between add-ons today.** `uams-statamic` pins `vitest` `^4.1.8` and `jsdom` `^29.1.1`; the
-`aether-form-settings`, `aether-multisite-forms` and `aether-redirects` add-ons pin `vitest` `^5`
-with no DOM environment declared; none declares `vue` or `@vue/test-utils`. An add-on adopting this
+**Drift between add-ons today.** `uams-statamic` pins `vitest` `^4.1.8` and `jsdom` `^29.1.1`; `aether-form-settings` and `aether-redirects` declare `vitest` 5 with `jsdom`, `vue` and
+`@vue/test-utils` at the ranges above, and `aether-multisite-forms` declares `vitest` 5 alone. An add-on adopting this
 harness moves to the ranges above; `uams-statamic`, an application with its own Vitest setup,
 decides separately and does not receive this skill.
 

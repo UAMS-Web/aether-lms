@@ -126,7 +126,7 @@ Route::post('/login', LoginController::class)->middleware('throttle:login');
 
 ## Validate File Uploads
 
-Validate extension, MIME type, and size. The `mimes` rule checks extensions; use `mimetypes` for actual MIME type validation. Never trust client-provided filenames.
+Validate extension, MIME type, and size. The `mimes` and `mimetypes` rules both check the type read from the contents, one by extension name and one by MIME type; use `extensions` as well for the name the client gave. Never trust client-provided filenames.
 
 ```php
 public function rules(): array

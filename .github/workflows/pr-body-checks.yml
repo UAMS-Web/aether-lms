@@ -31,8 +31,14 @@ name: Pull-request body checks
 # jobs they would fail while the switch is off, because a skipped output is not `success`; with it,
 # a private repository, where the variable is `false`, skips all three before a runner is dispatched
 # and bills no minutes. A skipped run is not a passing run: nothing has read the pull request while
-# the switch is off. The `always()` clause on the two jobs makes a failed or cancelled `checks` call
-# fail them rather than skip.
+# the switch is off. The `!cancelled()` clause on the two jobs makes a failed `checks` call fail them
+# rather than skip. It is not `always()`, because a job under `always()` still runs after its run is
+# cancelled: each cancelled run would use two more runners, report both contexts as failed and hold
+# back the newer run. The condition is quoted because a bare `!` starts a YAML tag.
+#
+# A run cancelled by hand answers nothing either. GitHub counts a skipped required check as passed, so
+# cancelling the newest run may leave both contexts satisfied with nobody having read the body. Read
+# "skipped" as unanswered, and edit the body or push to run the checks again.
 #
 # All five trigger types are the point: a body can change when the pull request opens and through
 # any later edit. A pull request opened by `dependabot[bot]` is not checked for the footer: its
@@ -41,6 +47,12 @@ name: Pull-request body checks
 on:
   pull_request:
     types: [opened, edited, reopened, ready_for_review, synchronize]
+
+# A newer edit or push cancels an older run for the same pull request: that run would answer for a
+# body that has been replaced (UAMS-Web/uams-claude-skills#1395).
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
 
 # Nothing at the workflow level; the call states the scopes the called jobs need.
 permissions: {}
@@ -57,7 +69,7 @@ jobs:
   attribution-footer:
     name: Attribution footer
     needs: [checks]
-    if: always() && vars.RUN_REMOTE_CI != 'false'
+    if: "!cancelled() && vars.RUN_REMOTE_CI != 'false'"
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -71,7 +83,7 @@ jobs:
   closing-keywords:
     name: Closing keywords
     needs: [checks]
-    if: always() && vars.RUN_REMOTE_CI != 'false'
+    if: "!cancelled() && vars.RUN_REMOTE_CI != 'false'"
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:

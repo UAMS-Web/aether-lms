@@ -30,6 +30,12 @@ on:
   pull_request:
     types: [opened, reopened, ready_for_review, synchronize]
 
+# A newer push cancels an older run for the same pull request: that run would answer for commits
+# that have been replaced (UAMS-Web/uams-claude-skills#1395).
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
 # Nothing at the workflow level; the one job states the scopes it needs.
 permissions: {}
 
