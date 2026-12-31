@@ -11,7 +11,7 @@ When a change touches behavior that **only `tests/Feature/` exercises**, run tha
 
 ## Why this is a standing order
 
-**`composer test` is `--testsuite=Unit,Integration`.** `tests/Feature/` is host-app-bound and runs nowhere in the gate: not in `composer test`, not in the CI workflow, not under PHPStan.
+**`composer test` is `--testsuite=Unit,Integration`.** `tests/Feature/` is host-app-bound and runs in neither `composer test` nor PHPStan nor `ci.yml`. A `Host-app tests` workflow, where the repository has one, is the only automatic run, and it skips a draft.
 
 ## The trap: a grep that says "covered" when nothing is
 

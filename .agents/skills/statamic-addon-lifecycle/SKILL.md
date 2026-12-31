@@ -36,19 +36,19 @@ Two lists cover this ground: the "Starting an add-on" and "What the command leav
 sections of the template's `README.md`, and the steps below. Each step has one owner of its
 wording, named in the table. The README owns every command and every list of files to change; this
 section owns the order, who acts (Session or Human), the first-commit line and the manifest entry
-in this repository. Where a step below and the README differ, the README's text is the one to
+in `UAMS-Web/uams-claude-skills`. Where a step below and the README differ, the README's text is the one to
 follow for the command, and this section is corrected.
 
 | Step | Owner of the wording |
 | --- | --- |
 | 1. Create the repository | README, section 1 item 1 |
 | 2. First commit names the template revision | This skill |
-| 3. Rename the placeholders | README, section 1 items 2 to 6 |
+| 3. Rename the placeholders | README, section 1 items 3 to 5 |
 | 4. Apply the repository settings and rulesets | README, section 4 |
-| 5. Add the add-on to the sync manifest | This skill, and `shared/README.md` in this repository |
+| 5. Add the add-on to the sync manifest | This skill, and `shared/README.md` in `UAMS-Web/uams-claude-skills` |
 | 6. Run the sync | This skill |
 | 7. Check what the sync delivered | README, section 3 |
-| 8. Run the add-on's own gate | README, section 1 item 6 |
+| 8. Run the add-on's own gate | README, section 1 item 7 |
 | 9. The steps the settings command leaves | README, section 5 |
 
 1. **Human.** Create the repository from the `UAMS-Web/statamic-addon-template` template
@@ -93,7 +93,7 @@ follow for the command, and this section is corrected.
 8. **Session.** Run the add-on's own gate once, from a clean clone, before the first feature is
    written. A skeleton that does not pass its own gate has a placeholder left over.
 9. **Human.** The steps the settings command leaves for a person (the wiki's first page, the tags,
-   releases and Packagist, the license) are the README's section 5. What a new add-on needs
+   releases and Packagist) are the README's section 5. What a new add-on needs
    afterwards, and how each need is measured, is section 6 below.
 
 ## 2. Moving code out of a host site

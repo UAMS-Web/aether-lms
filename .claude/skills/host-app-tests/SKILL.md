@@ -109,6 +109,15 @@ Do not run these in the primary host checkout. It is served, holds the main bran
    for d in $DIRS; do rsync -a --delete "$SRC/$d/" "$DST/$d/"; done
    ```
 
+   Git Bash on Windows has no `rsync`. There, replace the loop with one that empties each vendored directory first, which is what `--delete` does. It checks the source first, because a wrong `SRC` would otherwise leave the vendored directory empty (run under Git Bash on two small directories, not on a whole package):
+
+   ```
+   for d in $DIRS; do
+     [ -d "$SRC/$d" ] || { echo "no $SRC/$d"; break; }
+     mkdir -p "$DST/$d"; find "$DST/$d" -mindepth 1 -delete; cp -R "$SRC/$d/." "$DST/$d/"
+   done
+   ```
+
    **List the directories from what the package ships, not from memory.** The vendored copy is the package's dist archive, so the top-level directories of that archive are the ones the host can load:
 
    ```

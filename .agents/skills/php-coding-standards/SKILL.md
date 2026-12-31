@@ -58,8 +58,8 @@ property hooks (8.4). Use each only where the repository's PHP constraint allows
 
 ## 2. File preamble
 
-Where the repository's `pint.json` enables Pint's `declare_strict_types` rule (`uams-statamic`
-and `aether-wordpress-migration-api` do), every first-party PHP file opens the same way: the opening tag, a
+Where the repository's `pint.json` enables Pint's `declare_strict_types` rule (`uams-statamic`,
+`aether-wordpress-importer` and `aether-wordpress-migration-api` do), every first-party PHP file opens the same way: the opening tag, a
 file-level docblock where the repository uses them, `declare(strict_types=1);`, then the
 namespace.
 
@@ -75,8 +75,7 @@ declare(strict_types=1);
 namespace UAMSWeb\Aether\WordPressImporter\MigrationApi;
 ```
 
-Where the repository does not enable that rule (`aether-wordpress-importer` runs the `laravel` preset
-with no `pint.json`), do not introduce the declaration one file at a time; enabling it is a
+Where the repository does not enable that rule, do not introduce the declaration one file at a time; enabling it is a
 repository decision made once in `pint.json`, which then adds it everywhere.
 
 ## 3. Type hints (always required where the parent allows)
@@ -188,6 +187,24 @@ if (! str_starts_with(ltrim($request->get_route(), '/'), REST_NAMESPACE)) {
 ```
 
 Note the space after `!`, which Pint's `laravel` preset enforces.
+
+### Calling a method on a new object
+
+**Where the repository's PHP floor is 8.4 or later**, write a member access on a new object without
+the outer parentheses, when the constructor call has its own:
+
+```php
+// PHP 8.4 floor
+$fields = new Fields($config)->addValues($values);
+
+// Lower floor: the parentheses are required, and the form above does not parse
+$fields = (new Fields($config))->addValues($values);
+```
+
+At an 8.4 floor, Rector up to 2.9.4 rewrites the second form to the first
+(`NewMethodCallWithoutParenthesesRector`), so the second form fails the `rector` job. Rector 2.9.5
+took the rule out of its PHP 8.4 set, and either form passes there. A `new` with no argument list
+keeps its parentheses at every floor: `(new Foo)->bar()`.
 
 ## 6. Arrow functions vs anonymous functions vs first-class callables
 

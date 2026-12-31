@@ -104,8 +104,8 @@ The test-enforcement rules (every change tested, the paths to cover, self-skippi
 - **`Feature` tests need the booted host application**, and run from a host worktree with the
   package pointed at your branch: the [`host-app-tests`](../host-app-tests/SKILL.md) skill is the
   procedure, and the [`host-only-behavior-needs-a-host-run`](../rule-host-only-behavior-needs-a-host-run/SKILL.md)
-  rule says when a run is obligatory. A wrong base class fails only there, never in the
-  standalone gate or in PHPStan, and behavior that only `tests/Feature/` exercises is unverified
+  rule says when a run is obligatory. A wrong base class in `tests/Feature/` fails only there,
+  never in the standalone gate or in PHPStan, and behavior that only `tests/Feature/` exercises is unverified
   by a green `composer test`.
 - **New tests are Pest**, written by hand in the directory their base class requires. For Pest
   syntax use the `pest-testing` skill.
@@ -119,7 +119,7 @@ The test-enforcement rules (every change tested, the paths to cover, self-skippi
 Choosing the wrong base class does not fail at edit time: it fails when the suite runs, as
 `BindingResolutionException: Target class [config] does not exist` or `Class "Tests\TestCase" not
 found` at `setUp()`, and a host-bound test in the wrong directory simply never runs where it should.
-Neither the package's gate nor PHPStan catches it. Work down this ladder and stop at the first match:
+In `tests/Feature/`, neither the package's gate nor PHPStan catches it. Work down this ladder and stop at the first match:
 
 1. **The test needs the host application** (real collections, entries, blueprints or Stache state,
    a database trait such as `RefreshDatabase`, the console kernel's dispatcher, or a fixture corpus

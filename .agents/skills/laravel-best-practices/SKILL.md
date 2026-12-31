@@ -39,7 +39,7 @@ Check sibling files, related controllers, models, or tests for established patte
 - Dynamic relationships via subquery FK + `belongsTo`
 - Conditional aggregates (`CASE WHEN` in `selectRaw`) over multiple count queries
 - `setRelation()` to prevent circular N+1 queries
-- `whereIn` + `pluck()` over `whereHas` for better index usage
+- `whereIn` + a `select('id')` subquery over `whereHas` for better index usage
 - Two simple queries can beat one complex query
 - Compound indexes matching `orderBy` column order
 - Correlated subqueries in `orderBy` for has-many sorting (avoid joins)

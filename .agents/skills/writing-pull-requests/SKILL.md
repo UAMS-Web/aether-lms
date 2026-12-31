@@ -48,13 +48,13 @@ template. Where there is no template, build the body from the section inventory 
 it via `--body-file`; if a template is added later, reconcile it against this skill rather than
 the reverse.
 
-**The template and two workflows ship with this skill** in [`templates/`](templates/). The sync
+**The template and four workflows ship with this skill** in [`templates/`](templates/). The sync
 writes the template itself: it renders `.github/pull_request_template.md` from the skill's copy on
 every sync, naming the target's branches and the environment each test plan covers, and keeps the
 block between its `uams-claude-skills:repository-begin` and `uams-claude-skills:repository-end` lines
 (the repository's own commands, companion notes and default test-plan items) as the repository left
 it. A template that has no such block is the repository's own text and is left alone until its lines
-move into one. The sync writes nothing else under `.github/`, so a repository copies each workflow
+move into one. The sync creates none of the four workflows below, so a repository copies each one
 once and keeps it current by comparing against the skill's copy:
 
 | File | Copy to | Job |
@@ -64,7 +64,7 @@ once and keeps it current by comparing against the skill's copy:
 | `check-commit-session-links.yml` | `.github/workflows/check-commit-session-links.yml` | Fails a pull request whose commit message carries a trailer with a tool session URL, naming the commit and line (UAMS-Web/uams-claude-skills#819). Runs [`scripts/check-commit-session-links.mjs`](scripts/check-commit-session-links.mjs); a `Co-authored-by` trailer is allowed. A read it cannot finish is a failure, not a pass. Not a required check. |
 | `check-pr-em-dashes.yml` | `.github/workflows/check-pr-em-dashes.yml` | Fails a pull request whose title, body or any commit message carries an em dash (`U+2014`), naming the title, the body line, or the commit and line (UAMS-Web/uams-claude-skills#1319). Runs [`scripts/check-pr-em-dashes.mjs`](scripts/check-pr-em-dashes.mjs); it re-runs when the title or body is edited, and no carve-out applies to a title, body or commit message. A read it cannot finish is a failure, not a pass. Not a required check. |
 
-**Use the caller.** `pr-body-checks.yml` carries no check logic (UAMS-Web/uams-claude-skills#664): the reusable workflow does, pinned to the commit a release tag points to with the tag in a comment, because a tag can be moved to other code and a commit cannot (UAMS-Web/uams-claude-skills#1033). A change to the checks reaches a repository when the commit in its copy moves, through a new template and the sync. The called jobs check out the repository and run the scripts below from this skill's directory, so the skill must be present. A called job reports as `checks / <job name>`, which a ruleset cannot require, so the caller adds two small jobs named exactly `Attribution footer` and `Closing keywords` that fail unless the matching output of the call is `success`. A repository carries the caller and never the retired full copies (each required name must come from one job). The two full templates are gone: where a repository still has either copy, the sync writes the caller and deletes them in one commit, and `check-workflow-copies.mjs` fails a repository that still has one, naming the file (UAMS-Web/uams-claude-skills#669).
+**Use the caller.** `pr-body-checks.yml` carries no check logic (UAMS-Web/uams-claude-skills#664): the reusable workflow does, pinned to the commit a release tag points to with the tag in a comment, because a tag can be moved to other code and a commit cannot (UAMS-Web/uams-claude-skills#1033). A change to the checks reaches a repository when the commit in its copy moves, through a new template and the sync. The called jobs check out the repository and run the scripts below from this skill's directory, so the skill must be present. A called job reports as `checks / <job name>`, which a ruleset cannot require, so the caller adds two small jobs named exactly `Attribution footer` and `Closing keywords` that fail unless the matching output of the call is `success`. They run under `!cancelled()` and never `always()`: `pr-body-checks.yml`, `check-commit-session-links.yml` and `check-pr-em-dashes.yml` each cancel an older run for the same pull request, and a job under `always()` would still run after the cancel and report a failure (UAMS-Web/uams-claude-skills#1395). A repository carries the caller and never the retired full copies (each required name must come from one job). The two full templates are gone: where a repository still has either copy, the sync writes the caller and deletes them in one commit, and `check-workflow-copies.mjs` fails a repository that still has one, naming the file (UAMS-Web/uams-claude-skills#669).
 
 The footer check runs [`scripts/check-attribution-footer.mjs`](scripts/check-attribution-footer.mjs),
 which the workflow calls from the skill's own directory, so a target needs the skill and the
@@ -160,7 +160,7 @@ green checks panel.
   - a change whose acceptance criteria name Windows or another platform remote CI does not run
     (read the `os` matrix in its `ci.yml`: `aether-wordpress-importer`, `uams-statamic` and
     `aether-wordpress-migration-api` run Ubuntu and Windows);
-  - the full mutation run a test-coverage ticket records (remote CI runs one smoke path);
+  - the full mutation run a test-coverage ticket records (remote CI mutates the changed files only);
   - a run that needs a loaded WordPress install or the importer's host application;
   - any repository with no remote CI workflow, including a private one.
 
@@ -191,7 +191,8 @@ session validates and merges for it; the last bullet says how to tell, by readin
 - **Draft, watch, fix, tick, ready (a public repository with no gate session).** Open the pull
   request as a draft. Watch its checks until every one on the head has completed: read them from
   the REST check-runs of the head commit (`gh api repos/{o}/{r}/commits/<sha>/check-runs`), and
-  count a skipped check as not passing. On a failure, fix it, push to the same branch, and watch
+  count a skipped check as not passing. No failed and no pending check is not yet green: the
+  [`pre-merge-check`](../rule-pre-merge-check/SKILL.md) rule, step 1, says what is. On a failure, fix it, push to the same branch, and watch
   again. When the checks pass, evaluate each item of the pull request's own `## Test plan`, take
   the steps that satisfy it, and tick an item only under the honesty rule in the **`## Test plan`
   checklist** section below (a check that was run, with its result named). An item that cannot be
@@ -493,12 +494,11 @@ Measured in both directions. Against `UAMS-Web/uams-statamic` at `f12ba37e4` it 
 
 - Bullets are `-` only (never `*`). Nest with a 2-space indent.
 - **Bold-tag lead-ins** are the standard categorization pattern:
-  `- **<noun phrase>:** <prose>`. Use them in `## Files`, `## Summary`, and any list whose
+  `- **<noun phrase>:** <prose>`. Use them in `## Files` and any list whose
   items fall into clear buckets.
 - **No em dashes in body prose.** Use a colon after the bold tag, commas or parentheses for
-  asides, or two sentences. See [`no-em-dashes`](../rule-no-em-dashes/SKILL.md); the only
-  carved-out em-dash title forms (release titles) live in
-  [`writing-release-notes`](../writing-release-notes/SKILL.md).
+  asides, or two sentences. See [`no-em-dashes`](../rule-no-em-dashes/SKILL.md); the forms it
+  carves out are titles of rules and releases, never a pull request.
 - **Tables** are used when the data is naturally tabular (job matrices, env-var lists, grep
   audits, dep-bump diffs). Standard pipe-syntax, no fancy alignment beyond `---:` for
   right-aligning numeric columns.
@@ -594,6 +594,8 @@ Disable Bootstrap auto-cycling on the multi-slide hero (`data-interval="false"`)
 - **edit** [`resources/blueprints/page_builder/hero.yaml`](https://github.com/UAMS-Web/uams-statamic-archive/blob/734-hero-autoplay/resources/blueprints/page_builder/hero.yaml): add editor-facing instructions explaining that the hero no longer auto-rotates.
 
 ## Test plan
+
+Run on the local install.
 
 - [x] Headless-browser smoke on the homepage with a temporary second hero slide:
   - Markup renders `data-interval="false"`, `data-ride="carousel"`, both indicators, both arrow controls.
