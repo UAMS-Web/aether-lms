@@ -8,9 +8,12 @@ import { parse } from 'yaml'
 // A job added without it would bill Actions minutes on a private repository, so this fails then.
 const GATE = "vars.RUN_REMOTE_CI != 'false'"
 // The `CI` aggregate in ci.yml and the two reporter jobs in pr-body-checks.yml run `always()` so they
-// report a failed needed job, and keep the gate beside it; this is the one other condition a job may carry.
+// report a failed needed job, and keep the gate beside it. The reporter jobs now use `!cancelled()`
+// instead, which reports a failure the same way but not on a run that was cancelled. These are the
+// only other conditions a job may carry.
 const AGGREGATE_GATE = `always() && ${GATE}`
-const ACCEPTED = [GATE, AGGREGATE_GATE]
+const REPORTER_GATE = `!cancelled() && ${GATE}`
+const ACCEPTED = [GATE, AGGREGATE_GATE, REPORTER_GATE]
 const GATED_WORKFLOWS = ['ci.yml']
 // The pull-request body checks are checked where the repository carries them. A workflow that is
 // not there runs no job, and the two copies `pr-body-checks.yml` replaces stay listed while
@@ -28,7 +31,7 @@ function workflowPath(file) {
 }
 
 /**
- * The ids of the jobs in a workflow whose `if:` is neither the gate nor the aggregate's form of it.
+ * The ids of the jobs in a workflow whose `if:` is none of the accepted forms of the gate.
  *
  * @param {string} source The workflow's YAML.
  * @returns {string[]} The job ids without the gate; empty when every job has it.
@@ -77,6 +80,24 @@ describe('the RUN_REMOTE_CI gate', () => {
         const source = ['jobs:', '  ci:', `    if: ${AGGREGATE_GATE}`, '    runs-on: ubuntu-latest', '  bare:', '    if: always()', '    runs-on: ubuntu-latest', ''].join('\n')
 
         expect(ungatedJobs(source)).toEqual(['bare'])
+    })
+
+    it('accepts the reporter form, and names !cancelled() without the gate or with it inside an ||', () => {
+        const source = [
+            'jobs:',
+            '  reporter:',
+            `    if: "${REPORTER_GATE}"`,
+            '    runs-on: ubuntu-latest',
+            '  bare:',
+            '    if: "!cancelled()"',
+            '    runs-on: ubuntu-latest',
+            '  either:',
+            `    if: "!cancelled() || ${GATE}"`,
+            '    runs-on: ubuntu-latest',
+            '',
+        ].join('\n')
+
+        expect(ungatedJobs(source)).toEqual(['bare', 'either'])
     })
 
     it('names a job whose gate sits inside an ||, which runs with the switch off', () => {
