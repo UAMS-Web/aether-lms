@@ -57,7 +57,7 @@
         "php": "^8.4",
         "spatie/browsershot": "^5.5",
         "statamic/cms": "^6.43.2",
-        "uams-web/aether-form-settings": ">=0.7.1 <1.0",
+        "uams-web/aether-form-settings": ">=0.8.1 <1.0",
         "uams-web/aether-page-builder": ">=0.9.1 <1.0"
     },
     "require-dev": {
